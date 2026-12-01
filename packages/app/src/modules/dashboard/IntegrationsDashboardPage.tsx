@@ -1935,7 +1935,7 @@ export const IntegrationsDashboardPage = () => {
   const classes = useStyles();
   const navigate = useNavigate();
   const { role, roleInfo, isAllowed } = useUserRole();
-  const [selectedMainTab, setSelectedMainTab] = useState(0);
+  const [selectedTabId, setSelectedTabId] = useState<string>('overview');
 
   // Live KPI queries for dynamic Overview stats
   const { value: jiraIssuesData } = useAsync(async () => {
@@ -1995,20 +1995,24 @@ export const IntegrationsDashboardPage = () => {
 
   const selectTabById = React.useCallback(
     (tabId: string) => {
-      const idx = availableTabs.findIndex(t => t.id === tabId);
-      if (idx !== -1) {
-        setSelectedMainTab(idx);
+      if (availableTabs.some(t => t.id === tabId)) {
+        setSelectedTabId(tabId);
       }
     },
     [availableTabs],
   );
 
-  // Ensure selected tab index is bounded within available tabs
+  // Ensure selected tab ID stays valid whenever the user switches Persona
   React.useEffect(() => {
-    if (selectedMainTab >= availableTabs.length) {
-      setSelectedMainTab(0);
+    if (!availableTabs.some(t => t.id === selectedTabId)) {
+      setSelectedTabId('overview');
     }
-  }, [availableTabs, selectedMainTab]);
+  }, [availableTabs, selectedTabId]);
+
+  const selectedMainTab = Math.max(
+    0,
+    availableTabs.findIndex(t => t.id === selectedTabId),
+  );
 
   return (
     <Container maxWidth="xl" className={classes.root}>
@@ -2051,8 +2055,12 @@ export const IntegrationsDashboardPage = () => {
       <Card className={classes.mainTabsCard}>
         <Box className={classes.tabHeader}>
           <Tabs
+            key={role}
             value={selectedMainTab}
-            onChange={(_, val) => setSelectedMainTab(val)}
+            onChange={(_, val) => {
+              const target = availableTabs[val];
+              if (target) setSelectedTabId(target.id);
+            }}
             indicatorColor="primary"
             textColor="primary"
             variant="scrollable"

@@ -10,12 +10,8 @@ import { NavContentBlueprint } from '@backstage/plugin-app-react';
 import { SidebarLogo } from './SidebarLogo';
 import MenuIcon from '@material-ui/icons/Menu';
 import SearchIcon from '@material-ui/icons/Search';
-import HomeIcon from '@material-ui/icons/Home';
-import DashboardIcon from '@material-ui/icons/Dashboard';
-import BubbleChartIcon from '@material-ui/icons/BubbleChart';
 import { SidebarSearchModal } from '@backstage/plugin-search';
 import { UserSettingsSignInAvatar } from '@backstage/plugin-user-settings';
-import { NotificationsSidebarItem } from '@backstage/plugin-notifications';
 import { AcmeAiFloatingWidget as ShieldAiFloatingWidget } from '../ai';
 import { useUserRole } from '../RoleContext';
 import { RoleSwitcher } from '../RoleSwitcher';
@@ -23,12 +19,12 @@ import { RoleSwitcher } from '../RoleSwitcher';
 export const SidebarContent = NavContentBlueprint.make({
   params: {
     component: ({ navItems }) => {
-      const { role, isAllowed } = useUserRole();
+      const { role } = useUserRole();
       const nav = navItems.withComponent(item => (
         <SidebarItem icon={() => item.icon} to={item.href} text={item.title} />
       ));
 
-      // Skipped items
+      // Always take skipped & role-gated items BEFORE nav.rest() so they never leak below the divider
       nav.take('page:search'); // Using search modal instead
       nav.take('page:notifications'); // Excluded from sidebar
       nav.take('page:catalog-graph'); // Excluded from sidebar
@@ -36,6 +32,12 @@ export const SidebarContent = NavContentBlueprint.make({
       nav.take('page:app-visualizer'); // Excluded from sidebar
       nav.take('page:home'); // Excluded - redundant with Dashboard and Catalog
       nav.take('page:techdocs'); // Excluded - kept lean and focused on core capabilities
+
+      const catalogItem = nav.take('page:catalog');
+      const scaffolderItem = nav.take('page:scaffolder');
+      const dashboardItem = nav.take('page:dashboard');
+      const aiItem = nav.take('page:shield-ai');
+      const settingsItem = nav.take('page:user-settings');
 
       return (
         <>
@@ -48,10 +50,10 @@ export const SidebarContent = NavContentBlueprint.make({
             <RoleSwitcher />
             <SidebarDivider />
             <SidebarGroup label="Menu" icon={<MenuIcon />}>
-              {role !== 'finops' && nav.take('page:catalog')}
-              {role !== 'finops' && nav.take('page:scaffolder')}
-              {nav.take('page:dashboard')}
-              {nav.take('page:shield-ai')}
+              {role !== 'finops' && catalogItem}
+              {role !== 'finops' && scaffolderItem}
+              {dashboardItem}
+              {aiItem}
               <SidebarDivider />
               <SidebarScrollWrapper>
                 {nav.rest({ sortBy: 'title' })}
@@ -64,7 +66,7 @@ export const SidebarContent = NavContentBlueprint.make({
               icon={<UserSettingsSignInAvatar />}
               to="/settings"
             >
-              {nav.take('page:user-settings')}
+              {settingsItem}
             </SidebarGroup>
           </Sidebar>
           <ShieldAiFloatingWidget />
