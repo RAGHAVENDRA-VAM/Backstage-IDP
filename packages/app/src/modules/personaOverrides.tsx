@@ -4,10 +4,8 @@ import {
   coreExtensionData,
   OverridableFrontendPlugin,
 } from '@backstage/frontend-plugin-api';
-import { Box, Chip, Typography } from '@material-ui/core';
+import { Box } from '@material-ui/core';
 import Alert from '@material-ui/lab/Alert';
-import LockIcon from '@material-ui/icons/Lock';
-import VerifiedUserIcon from '@material-ui/icons/VerifiedUser';
 import { useUserRole, UserRole, ROLES } from './RoleContext';
 
 const INFRA_TAGS = ['infra-provisioning', 'terraform'];
@@ -101,74 +99,21 @@ function wrapCatalogApiWithPersonaFilter(innerApi: any): any {
 }
 
 const PersonaTemplatesWrapper: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { role, verifiedRole, roleInfo } = useUserRole();
+  const { role } = useUserRole();
 
-  const canSeeInfra = role === 'platform-engineer' || role === 'developer-lead';
-  const isFinOps = role === 'finops';
-
-  return (
-    <Box>
-      <Box
-        mx={3}
-        mt={2}
-        mb={1}
-        p={1.5}
-        display="flex"
-        alignItems="center"
-        justifyContent="space-between"
-        flexWrap="wrap"
-        style={{
-          gap: 12,
-          borderRadius: 8,
-          backgroundColor: canSeeInfra ? '#f0fdf4' : isFinOps ? '#fef2f2' : '#eff6ff',
-          border: `1px solid ${canSeeInfra ? '#bbf7d0' : isFinOps ? '#fecaca' : '#bfdbfe'}`,
-        }}
-      >
-        <Box display="flex" alignItems="center" style={{ gap: 10 }}>
-          {canSeeInfra ? (
-            <VerifiedUserIcon style={{ color: '#16a34a', fontSize: 20 }} />
-          ) : (
-            <LockIcon style={{ color: isFinOps ? '#dc2626' : '#2563eb', fontSize: 20 }} />
-          )}
-          <Typography variant="body2" style={{ fontWeight: 600, color: '#0f172a' }}>
-            {role === 'platform-engineer' &&
-              'Platform Engineer Access: All Golden Path, Application & Infrastructure Provisioning (Terraform) templates enabled.'}
-            {role === 'developer-lead' &&
-              'Developer Tech Lead Access: Application templates plus Infrastructure Provisioning & Terraform templates enabled.'}
-            {role === 'developer' &&
-              'Software Developer Access: Showing Application, Service & Work Item templates only. Terraform / Infrastructure Provisioning templates are restricted to Tech Leads & Platform Engineers.'}
-            {role === 'finops' &&
-              'FinOps Persona Active: Self-service Scaffolder template creation is restricted for FinOps users.'}
-          </Typography>
-        </Box>
-        <Chip
-          size="small"
-          label={
-            role !== verifiedRole
-              ? `UI Mode: ${roleInfo.title} (GitHub: ${ROLES[verifiedRole].title})`
-              : `Active Role: ${roleInfo.title}`
-          }
-          style={{
-            backgroundColor: roleInfo.color,
-            color: '#ffffff',
-            fontWeight: 700,
-          }}
-        />
+  if (role === 'finops') {
+    return (
+      <Box p={4}>
+        <Alert severity="warning">
+          <strong>Self-Service Templates Restricted:</strong> Your active persona is <strong>FinOps & Cost Governance</strong>.
+          Switch Persona Access Mode in the left sidebar to <strong>Developer</strong>, <strong>Developer Tech Lead</strong>, or{' '}
+          <strong>Platform Engineer</strong> to view and execute Golden Path templates.
+        </Alert>
       </Box>
+    );
+  }
 
-      {isFinOps ? (
-        <Box p={3}>
-          <Alert severity="warning">
-            <strong>Self-Service Templates Restricted:</strong> Switch Persona Access Mode in the left sidebar to{' '}
-            <strong>Developer</strong>, <strong>Developer Tech Lead</strong>, or <strong>Platform Engineer</strong> to
-            preview or execute Golden Path templates.
-          </Alert>
-        </Box>
-      ) : (
-        <Box key={role}>{children}</Box>
-      )}
-    </Box>
-  );
+  return <Box key={role}>{children}</Box>;
 };
 
 export function withPersonaCatalogOverrides<T extends OverridableFrontendPlugin<any, any, any>>(
@@ -205,9 +150,11 @@ export function withPersonaCatalogOverrides<T extends OverridableFrontendPlugin<
 export function withPersonaScaffolderOverrides<T extends OverridableFrontendPlugin<any, any, any>>(
   plugin: T,
 ): T {
+  // Override page:scaffolder (NOT sub-page:scaffolder/templates) so the original sub-page order
+  // (Templates first, then Tasks, Actions, Editor, Extensions) and default /create -> /create/templates redirect remain intact.
   return plugin.withOverrides({
     extensions: [
-      plugin.getExtension('sub-page:scaffolder/templates').override({
+      plugin.getExtension('page:scaffolder').override({
         factory(originalFactory: any) {
           const original = originalFactory();
           const origElement = original.get(coreExtensionData.reactElement);
