@@ -1,6 +1,10 @@
 import { createBackendPlugin, coreServices } from '@backstage/backend-plugin-api';
 import express from 'express';
-import { recordRbacAudit } from './enterpriseDatabase';
+import {
+  recordAiChatExchange,
+  recordProvisionedDeployment,
+  recordRbacAudit,
+} from './enterpriseDatabase';
 
 interface ChatMessage {
   role: 'system' | 'user' | 'assistant';
@@ -1116,7 +1120,7 @@ export const aiAssistantProxyPlugin = createBackendPlugin({
         // 1. CHAT COPILOT ENDPOINT
         router.post('/chat', async (req, res) => {
           try {
-            const { messages = [], activePersona } = req.body;
+            const { messages = [], activePersona, sessionId: reqSessionId } = req.body;
             const lastUserMessage = messages[messages.length - 1]?.content || '';
             const lowerUserMsg = lastUserMessage.toLowerCase();
 
@@ -1133,6 +1137,48 @@ export const aiAssistantProxyPlugin = createBackendPlugin({
             } catch {
               // Fall back to unprivileged developer scope when no valid user token is present
             }
+
+            // Persist every AI chat exchange and any executed deployment automatically
+            const sessionId =
+              typeof reqSessionId === 'string' && reqSessionId.trim()
+                ? reqSessionId.trim()
+                : `${callerRef}-${new Date().toISOString().slice(0, 10)}`;
+            const origJson = res.json.bind(res);
+            res.json = ((body: any) => {
+              if (body && typeof body.reply === 'string' && lastUserMessage) {
+                void recordAiChatExchange({
+                  sessionId,
+                  userEntityRef: callerRef,
+                  personaAtStart: typeof activePersona === 'string' ? activePersona : 'developer',
+                  userMessage: lastUserMessage,
+                  assistantReply: body.reply,
+                  modelUsed: body.model || body.provider,
+                  toolCalled: body.templateId || undefined,
+                });
+              }
+              if (body && body.templateId && (body.status === 'EXECUTED' || body.deploymentStatus === 'EXECUTED' || body.runId)) {
+                void recordProvisionedDeployment({
+                  deploymentName: body.templateId,
+                  templateId: body.templateId,
+                  cloudProvider: String(body.templateId).includes('aws') ? 'aws' : 'azure',
+                  resourceUrl: body.liveUrl || body.runUrl,
+                  createdBy: callerRef,
+                  personaUsed: typeof activePersona === 'string' ? activePersona : 'developer',
+                  status: body.status || body.deploymentStatus || 'EXECUTED',
+                  details: { runId: body.runId, provider: body.provider },
+                });
+                void recordRbacAudit({
+                  userEntityRef: callerRef,
+                  verifiedRole: typeof activePersona === 'string' ? activePersona : 'developer',
+                  activePersona: typeof activePersona === 'string' ? activePersona : 'developer',
+                  actionType: 'TEMPLATE_RUN',
+                  targetResource: body.templateId,
+                  status: 'SUCCESS',
+                  metadata: { runId: body.runId },
+                });
+              }
+              return origJson(body);
+            }) as any;
 
             const isPlatformEngineer = ownershipRefs.includes('group:default/platform-engineering');
             const isDeveloperLead = ownershipRefs.includes('group:default/developer-leads');

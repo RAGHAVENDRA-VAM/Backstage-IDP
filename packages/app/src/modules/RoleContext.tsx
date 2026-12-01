@@ -189,6 +189,7 @@ export const RoleProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const identityApi = useApi(identityApiRef);
   const [userEmail, setUserEmail] = useState<string | undefined>(undefined);
   const [userName, setUserName] = useState<string | undefined>(undefined);
+  const [userEntityRef, setUserEntityRef] = useState<string | undefined>(undefined);
   const [verifiedRole, setVerifiedRole] = useState<UserRole>('developer');
   const [role, setRoleState] = useState<UserRole>('developer');
 
@@ -208,6 +209,7 @@ export const RoleProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
         if (isMounted) {
           if (email) setUserEmail(email);
+          if (userRef) setUserEntityRef(userRef);
           if (displayName || userRef) {
             setUserName(displayName || userRef?.split('/').pop());
           }
@@ -241,6 +243,16 @@ export const RoleProvider: React.FC<{ children: React.ReactNode }> = ({ children
       // ignore
     }
     setRoleState(newRole);
+    if (userEntityRef) {
+      fetch('/api/enterprise-db/preferences', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          userEntityRef,
+          activePersona: newRole,
+        }),
+      }).catch(() => {});
+    }
   };
 
   const resetToVerifiedRole = () => {

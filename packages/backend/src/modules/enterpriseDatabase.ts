@@ -274,6 +274,33 @@ export async function recordProvisionedDeployment(params: {
   }
 }
 
+export async function recordFinopsCostSnapshot(params: {
+  snapshotDate: string;
+  provider: string;
+  scope: string;
+  dailyCostUsd: number;
+  mtdCostUsd: number;
+  forecastUsd?: number;
+  currency?: string;
+  rawBreakdown?: Record<string, any>;
+}): Promise<void> {
+  if (!sharedKnex) return;
+  try {
+    await sharedKnex('idp_finops_cost_snapshots').insert({
+      snapshot_date: params.snapshotDate,
+      provider: params.provider,
+      scope: params.scope,
+      daily_cost_usd: params.dailyCostUsd,
+      mtd_cost_usd: params.mtdCostUsd,
+      forecast_usd: params.forecastUsd ?? null,
+      currency: params.currency || 'USD',
+      raw_breakdown: params.rawBreakdown ? JSON.stringify(params.rawBreakdown) : null,
+    });
+  } catch (err) {
+    sharedLogger?.warn('Failed to record FinOps cost snapshot', { err: String(err) });
+  }
+}
+
 export const enterpriseDatabasePlugin = createBackendPlugin({
   pluginId: 'enterprise-db',
   register(env) {
