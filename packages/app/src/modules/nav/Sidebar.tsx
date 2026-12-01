@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import {
   Sidebar,
   SidebarDivider,
@@ -5,6 +6,7 @@ import {
   SidebarItem,
   SidebarScrollWrapper,
   SidebarSpace,
+  useSidebarPinState,
 } from '@backstage/core-components';
 import { NavContentBlueprint } from '@backstage/plugin-app-react';
 import { SidebarLogo } from './SidebarLogo';
@@ -14,12 +16,20 @@ import { SidebarSearchModal } from '@backstage/plugin-search';
 import { UserSettingsSignInAvatar } from '@backstage/plugin-user-settings';
 import { AcmeAiFloatingWidget as ShieldAiFloatingWidget } from '../ai';
 import { useUserRole } from '../RoleContext';
-import { RoleSwitcher } from '../RoleSwitcher';
 
 export const SidebarContent = NavContentBlueprint.make({
   params: {
     component: ({ navItems }) => {
       const { role } = useUserRole();
+      const { isPinned, isMobile, toggleSidebarPinState } = useSidebarPinState();
+
+      // Keep desktop sidebar anchored open so hovering/moving the cursor never slides nav items sideways
+      useEffect(() => {
+        if (!isMobile && !isPinned) {
+          toggleSidebarPinState();
+        }
+      }, [isMobile, isPinned, toggleSidebarPinState]);
+
       const nav = navItems.withComponent(item => (
         <SidebarItem icon={() => item.icon} to={item.href} text={item.title} />
       ));
@@ -41,13 +51,11 @@ export const SidebarContent = NavContentBlueprint.make({
 
       return (
         <>
-          <Sidebar>
+          <Sidebar disableExpandOnHover={!isMobile}>
             <SidebarLogo />
             <SidebarGroup label="Search" icon={<SearchIcon />} to="/search">
               <SidebarSearchModal />
             </SidebarGroup>
-            <SidebarDivider />
-            <RoleSwitcher />
             <SidebarDivider />
             <SidebarGroup label="Menu" icon={<MenuIcon />}>
               {role !== 'finops' && catalogItem}
