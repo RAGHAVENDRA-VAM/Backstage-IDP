@@ -118,19 +118,27 @@ const enterpriseCustomResolver = createSignInResolverFactory({
 
       // Map known members to their corresponding group entity ref
       const finopsLogins = ['hari-var', 'shaikzaheer', 'hari.ponnamanda@valuemomentum.com', 'shaik.zaheer@valuemomentum.com'];
+      const devLeadLogins: string[] = [];
       const devLogins = ['shashanktu', 'mohansai001', 'shashank.tudum@valuemomentum.com', 'mohansai.ande@valuemomentum.com'];
 
       let groupRef = 'group:default/platform-engineering';
-      if (devLogins.includes(fallbackId) || (email && devLogins.includes(email.toLowerCase()))) {
+      const normalizedEmail = email?.toLowerCase() || '';
+      if (devLeadLogins.includes(fallbackId) || (normalizedEmail && devLeadLogins.includes(normalizedEmail))) {
+        groupRef = 'group:default/developer-leads';
+      } else if (devLogins.includes(fallbackId) || (normalizedEmail && devLogins.includes(normalizedEmail))) {
         groupRef = 'group:default/developers';
-      } else if (finopsLogins.includes(fallbackId) || (email && finopsLogins.includes(email.toLowerCase()))) {
+      } else if (finopsLogins.includes(fallbackId) || (normalizedEmail && finopsLogins.includes(normalizedEmail))) {
         groupRef = 'group:default/finops';
       }
+
+      const entRefs = groupRef === 'group:default/developer-leads'
+        ? [`user:default/${fallbackId}`, groupRef, 'group:default/developers']
+        : [`user:default/${fallbackId}`, groupRef];
 
       return ctx.issueToken({
         claims: {
           sub: `user:default/${fallbackId}`,
-          ent: [`user:default/${fallbackId}`, groupRef],
+          ent: entRefs,
         },
       });
     };
@@ -185,11 +193,10 @@ backend.add(
 backend.add(import('@backstage/plugin-catalog-backend-module-logs'));
 
 // Permission
-backend.add(import('@backstage/plugin-permission-backend'));
+import { enterprisePermissionPolicyModule } from './modules/enterprisePermissionPolicy';
 
-backend.add(
-  import('@backstage/plugin-permission-backend-module-allow-all-policy'),
-);
+backend.add(import('@backstage/plugin-permission-backend'));
+backend.add(enterprisePermissionPolicyModule);
 
 // Search
 backend.add(import('@backstage/plugin-search-backend'));

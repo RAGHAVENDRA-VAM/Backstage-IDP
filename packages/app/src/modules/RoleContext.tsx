@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { useApi, identityApiRef } from '@backstage/core-plugin-api';
 
-export type UserRole = 'platform-engineer' | 'developer' | 'finops';
+export type UserRole = 'platform-engineer' | 'developer-lead' | 'developer' | 'finops';
 
 export interface RoleInfo {
   id: UserRole;
@@ -38,12 +38,31 @@ export const ROLES: Record<UserRole, RoleInfo> = {
       'techdocs',
     ],
   },
+  'developer-lead': {
+    id: 'developer-lead',
+    title: 'Developer Tech Lead',
+    badge: 'Dev Lead + Infra Access',
+    color: '#0284c7',
+    description: 'Engineering lead workspace: full app development tools plus permission to view and execute Terraform & infrastructure provisioning templates.',
+    allowedTabs: [
+      'overview',
+      'automation',
+      'observability',
+      'sre',
+      'jira',
+      'github',
+      'azure',
+      'scaffolder',
+      'catalog',
+      'techdocs',
+    ],
+  },
   developer: {
     id: 'developer',
     title: 'Software Developer',
     badge: 'Developer Access',
     color: '#2563eb',
-    description: 'Focused developer self-service workspace: active microservices, PR reviews, CI/CD workflow status, issue tracking, and quick code scaffolding.',
+    description: 'Focused developer self-service workspace: active microservices, PR reviews, CI/CD workflow status, issue tracking, and application scaffolding.',
     allowedTabs: [
       'overview',
       'automation',
@@ -106,6 +125,7 @@ export const ROLE_LOGIN_MAPPINGS: Record<string, UserRole> = {
 // Group-to-Role Mapping based on Backstage catalog groups (org-data.yaml)
 export const ROLE_GROUP_MAPPINGS: Record<string, UserRole> = {
   'group:default/platform-engineering': 'platform-engineer',
+  'group:default/developer-leads': 'developer-lead',
   'group:default/developers': 'developer',
   'group:default/finops': 'finops',
 };
@@ -116,21 +136,20 @@ export const resolveRoleForUser = (
   ownershipEntityRefs?: string[],
 ): UserRole => {
   // 1. Direct Backstage Catalog Group Membership Resolution (highest priority)
+  // Check higher-privilege groups before general groups (a developer-lead is also in developers)
   if (ownershipEntityRefs && ownershipEntityRefs.length > 0) {
-    for (const groupRef of ownershipEntityRefs) {
-      const normalizedGroup = groupRef.toLowerCase();
-      if (ROLE_GROUP_MAPPINGS[normalizedGroup]) {
-        return ROLE_GROUP_MAPPINGS[normalizedGroup];
-      }
-      if (normalizedGroup.includes('developer')) {
-        return 'developer';
-      }
-      if (normalizedGroup.includes('finops')) {
-        return 'finops';
-      }
-      if (normalizedGroup.includes('platform')) {
-        return 'platform-engineer';
-      }
+    const normalized = ownershipEntityRefs.map(g => g.toLowerCase());
+    if (normalized.some(g => g === 'group:default/platform-engineering' || g.includes('platform'))) {
+      return 'platform-engineer';
+    }
+    if (normalized.some(g => g === 'group:default/developer-leads' || g.includes('developer-lead'))) {
+      return 'developer-lead';
+    }
+    if (normalized.some(g => g === 'group:default/developers' || g.includes('developer'))) {
+      return 'developer';
+    }
+    if (normalized.some(g => g === 'group:default/finops' || g.includes('finops'))) {
+      return 'finops';
     }
   }
 

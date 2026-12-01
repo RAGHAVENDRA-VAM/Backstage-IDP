@@ -59,6 +59,8 @@ export const RoleSwitcher: React.FC = () => {
     switch (r) {
       case 'platform-engineer':
         return <SupervisorAccountIcon style={{ fontSize: 16, color: '#10b981' }} />;
+      case 'developer-lead':
+        return <CodeIcon style={{ fontSize: 16, color: '#38bdf8' }} />;
       case 'developer':
         return <CodeIcon style={{ fontSize: 16, color: '#60a5fa' }} />;
       case 'finops':
@@ -83,6 +85,14 @@ export const RoleSwitcher: React.FC = () => {
               <SupervisorAccountIcon style={{ fontSize: 18, color: '#059669' }} />
               <Typography variant="body2" style={{ fontWeight: 600 }}>
                 Platform Engineer
+              </Typography>
+            </Box>
+          </MenuItem>
+          <MenuItem value="developer-lead">
+            <Box display="flex" alignItems="center" gap={1}>
+              <CodeIcon style={{ fontSize: 18, color: '#0284c7' }} />
+              <Typography variant="body2" style={{ fontWeight: 600 }}>
+                Developer Tech Lead
               </Typography>
             </Box>
           </MenuItem>

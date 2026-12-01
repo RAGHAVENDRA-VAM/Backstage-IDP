@@ -37,6 +37,7 @@ import ErrorOutlineIcon from '@material-ui/icons/ErrorOutline';
 import CloudDoneIcon from '@material-ui/icons/CloudDone';
 import RefreshIcon from '@material-ui/icons/Refresh';
 import { Header, Page, Content } from '@backstage/core-components';
+import { useApi, identityApiRef } from '@backstage/core-plugin-api';
 import { marked } from 'marked';
 
 marked.setOptions({
@@ -216,11 +217,8 @@ const useStyles = makeStyles(theme => ({
 }));
 
 export const AcmeAiHubPage: React.FC = () => {
-
-
-
-
   const classes = useStyles();
+  const identityApi = useApi(identityApiRef);
   const [tabIndex, setTabIndex] = useState(0);
 
   // Tab 1: Chat Copilot State
@@ -284,9 +282,14 @@ Database connection failed: KnexTimeoutError: Knex: Timeout acquiring a connecti
     setChatLoading(true);
 
     try {
+      const { token } = await identityApi.getCredentials().catch(() => ({ token: undefined }));
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (token) {
+        headers.Authorization = `Bearer ${token}`;
+      }
       const res = await fetch('/api/ai-assistant/chat', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         body: JSON.stringify({ messages: newMsgs }),
       });
       if (res.ok) {

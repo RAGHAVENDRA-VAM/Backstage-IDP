@@ -5,6 +5,7 @@ metadata:
   title: Azure Web App Infrastructure (Terraform)
   description: Scaffolds a dedicated Infrastructure-as-Code repository containing Terraform to deploy an Azure Web App. Includes a GitHub Actions pipeline to automatically run terraform apply.
   tags:
+    - infra-provisioning
     - infrastructure
     - terraform
     - azure

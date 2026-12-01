@@ -2010,6 +2010,7 @@ export const IntegrationsDashboardPage = () => {
             </Typography>
             <Typography className={classes.heroSubtitle}>
               {role === 'platform-engineer' && 'Platform Engineering Command Center: Complete full-lifecycle administrative visibility across cloud infrastructure, repositories, logs, and golden path scaffolding.'}
+              {role === 'developer-lead' && 'Developer Tech Lead Workspace: Streamlined coding, pull requests, CI/CD workflows, and authorized infrastructure provisioning templates.'}
               {role === 'developer' && 'Software Developer Workspace: Streamlined view for day-to-day coding, active pull requests, CI/CD pipeline runs, and self-service scaffolder actions.'}
               {role === 'finops' && 'Cloud FinOps & Cost Governance Portal: Real-time Azure OpenAI and AI Foundry token runrates, infrastructure unit economics, and cloud efficiency.'}
             </Typography>
@@ -2018,7 +2019,7 @@ export const IntegrationsDashboardPage = () => {
             <Chip
               icon={
                 role === 'platform-engineer' ? <SupervisorAccountIcon style={{ color: '#ffffff' }} /> :
-                role === 'developer' ? <CodeIcon style={{ color: '#ffffff' }} /> :
+                (role === 'developer' || role === 'developer-lead') ? <CodeIcon style={{ color: '#ffffff' }} /> :
                 <AttachMoneyIcon style={{ color: '#ffffff' }} />
               }
               label={`Active Role: ${roleInfo.title}`}
@@ -2133,7 +2134,7 @@ export const IntegrationsDashboardPage = () => {
                   </Card>
                 </Grid>
               )}
-              {role !== 'developer' && (
+              {(role !== 'developer' && role !== 'developer-lead') && (
                 <Grid item xs={12} sm={6} md={3}>
                   <Card className={classes.statCard}>
                     <Typography variant="overline" color="textSecondary" style={{ fontWeight: 700 }}>

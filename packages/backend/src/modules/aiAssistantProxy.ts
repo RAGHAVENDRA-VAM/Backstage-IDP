@@ -280,8 +280,10 @@ export const aiAssistantProxyPlugin = createBackendPlugin({
       deps: {
         httpRouter: coreServices.httpRouter,
         config: coreServices.rootConfig,
+        httpAuth: coreServices.httpAuth,
+        userInfo: coreServices.userInfo,
       },
-      async init({ httpRouter, config }) {
+      async init({ httpRouter, config, httpAuth, userInfo }) {
         httpRouter.addAuthPolicy({
           path: '*',
           allow: 'unauthenticated',
@@ -335,9 +337,19 @@ export const aiAssistantProxyPlugin = createBackendPlugin({
           dirName: string;
           title: string;
           description: string;
+          tags: string[];
           params: TemplateParam[];
           requiredParams: string[];
           steps: any[];
+        }
+
+        function isInfraProvisioningTemplate(t: TemplateMeta): boolean {
+          return (
+            t.tags.includes('infra-provisioning') ||
+            t.tags.includes('terraform') ||
+            t.id.toLowerCase().includes('terraform') ||
+            t.id.toLowerCase().includes('infra-provisioning')
+          );
         }
 
         function getAvailableTemplates(): TemplateMeta[] {
@@ -359,6 +371,9 @@ export const aiAssistantProxyPlugin = createBackendPlugin({
                     const id = doc?.metadata?.name || dirName;
                     const title = doc?.metadata?.title || id;
                     const description = doc?.metadata?.description || 'Enterprise Scaffolder Golden Path Template';
+                    const tags: string[] = Array.isArray(doc?.metadata?.tags)
+                      ? doc.metadata.tags.map((t: any) => String(t).toLowerCase())
+                      : [];
 
                     const params: TemplateParam[] = [];
                     const specParams = Array.isArray(doc?.spec?.parameters)
@@ -386,6 +401,7 @@ export const aiAssistantProxyPlugin = createBackendPlugin({
                       dirName,
                       title,
                       description,
+                      tags,
                       params,
                       requiredParams: params.filter(p => p.required).map(p => p.name),
                       steps: doc?.spec?.steps || [],
@@ -1043,9 +1059,32 @@ export const aiAssistantProxyPlugin = createBackendPlugin({
             const lastUserMessage = messages[messages.length - 1]?.content || '';
             const lowerUserMsg = lastUserMessage.toLowerCase();
 
+            // Resolve caller's Backstage identity & group memberships (RBAC enforcement)
+            let ownershipRefs: string[] = [];
+            try {
+              const credentials = await httpAuth.credentials(req, { allow: ['user', 'none'] });
+              if (credentials && credentials.principal.type === 'user') {
+                const uInfo = await userInfo.getUserInfo(credentials);
+                ownershipRefs = (uInfo.ownershipEntityRefs || []).map(r => r.toLowerCase());
+              }
+            } catch {
+              // Fall back to unprivileged developer scope when no valid user token is present
+            }
+
+            const isPlatformEngineer = ownershipRefs.includes('group:default/platform-engineering');
+            const isDeveloperLead = ownershipRefs.includes('group:default/developer-leads');
+            const isFinOpsOnly =
+              ownershipRefs.includes('group:default/finops') &&
+              !isPlatformEngineer &&
+              !isDeveloperLead;
+            const canExecuteInfraTemplates = isPlatformEngineer || isDeveloperLead;
+
             // Extract conversation context (all past user & assistant messages)
             const conversationHistoryText = messages.map((m: any) => `${m.role}: ${m.content}`).join('\n');
             const allTemplates = getAvailableTemplates();
+            const permittedTemplates = isFinOpsOnly
+              ? []
+              : allTemplates.filter(t => canExecuteInfraTemplates || !isInfraProvisioningTemplate(t));
 
             // Check if user is supplying structured parameters (e.g. key: value) or confirming an execution
             const isSupplyingParams =
@@ -1059,6 +1098,16 @@ export const aiAssistantProxyPlugin = createBackendPlugin({
               }
 
               if (matchedTemplate) {
+                if (!permittedTemplates.some(t => t.id === matchedTemplate!.id)) {
+                  res.json({
+                    reply: `**Permission Denied**: You do not have authorization to execute **${matchedTemplate.title}** (\`${matchedTemplate.id}\`). Infrastructure provisioning and Terraform templates are restricted to **Developer Tech Leads** and **Platform Engineers**.`,
+                    provider: 'enterprise-rbac-guard',
+                    status: 'FORBIDDEN',
+                    timestamp: new Date().toISOString(),
+                  });
+                  return;
+                }
+
                 const fullContextText = conversationHistoryText + '\n' + lastUserMessage;
                 const { extracted, missing, errors } = extractParametersFromText(fullContextText, matchedTemplate);
 
@@ -1247,16 +1296,26 @@ export const aiAssistantProxyPlugin = createBackendPlugin({
               return { status: 'unknown_tool' };
             }
 
-            const availableTemplatesSummary = allTemplates.map(t =>
-              `- \`${t.id}\`: ${t.title} (${t.description}). Required: ${t.requiredParams.join(', ') || 'none'}`
-            ).join('\n');
+            const availableTemplatesSummary = permittedTemplates.length > 0
+              ? permittedTemplates.map(t =>
+                  `- \`${t.id}\`: ${t.title} (${t.description}). Required: ${t.requiredParams.join(', ') || 'none'}`
+                ).join('\n')
+              : '(No self-service execution templates are permitted for your current role.)';
+
+            const rbacScopeNotice = canExecuteInfraTemplates
+              ? 'User Role Scope: Authorized to access and execute ALL templates, including infrastructure provisioning and Terraform templates.'
+              : isFinOpsOnly
+              ? 'User Role Scope: FinOps user. Template creation/execution is restricted and disabled.'
+              : 'User Role Scope: Regular Developer. Infrastructure provisioning and Terraform templates (e.g. terraform-aws, ado-azure-terraform-infrastructure, ado-dev-infra-provisioning, golden-path-webapp) are RESTRICTED to Developer Tech Leads and Platform Engineers. Do NOT offer or trigger those restricted templates for this user; explain politely if asked.';
 
             const systemPrompt = `You are Acme AI Copilot, the intelligent enterprise developer assistant for ValueMomentum IDP (Internal Developer Portal).
-You speak and interact exactly like ChatGPT: clear, conversational, helpful, technical, and concise.
+You talk and interact exactly like ChatGPT: clear, conversational, helpful, technical, and concise.
+
+${rbacScopeNotice}
 
 Capabilities:
-1. Golden Path Self-Service: You can discuss, gather inputs for, and EXECUTE self-service templates directly from chat using 'trigger_scaffolder_template'.
-   Available Templates:
+1. Golden Path Self-Service: You can discuss, gather inputs for, and EXECUTE permitted self-service templates directly from chat using 'trigger_scaffolder_template'.
+   Permitted Templates for Current User:
 ${availableTemplatesSummary}
 
 2. Multi-Cloud FinOps & Cost Intelligence: You can query live spend across Azure Cost Management and AWS Cost Explorer using 'get_azure_finops_and_cost' and 'get_aws_finops_and_bedrock'. Always cite exact dollar figures, top spending services, and savings recommendations.
@@ -1286,12 +1345,29 @@ Guidelines:
                 const toolArgs = JSON.parse(toolCall.function?.arguments || '{}');
 
                 if (toolName === 'trigger_scaffolder_template') {
-                  const tmpl = allTemplates.find(t => t.id === toolArgs.template_id) || allTemplates.find(t => t.id === 'deploy-app-to-azure-webapp');
-                  if (tmpl) {
-                    const execResult = await executeMatchedTemplate(tmpl, toolArgs.parameters || {});
-                    res.json(execResult);
+                  const requestedTmpl = allTemplates.find(t => t.id === toolArgs.template_id);
+                  if (requestedTmpl && !permittedTemplates.some(p => p.id === requestedTmpl.id)) {
+                    res.json({
+                      reply: `**Permission Denied**: You do not have permission to execute **${requestedTmpl.title}** (\`${requestedTmpl.id}\`). Infrastructure provisioning and Terraform templates are restricted to **Developer Tech Leads** and **Platform Engineers**.`,
+                      provider: 'enterprise-rbac-guard',
+                      status: 'FORBIDDEN',
+                      timestamp: new Date().toISOString(),
+                    });
                     return;
                   }
+                  const tmpl = permittedTemplates.find(t => t.id === toolArgs.template_id) || permittedTemplates.find(t => t.id === 'deploy-app-to-azure-webapp');
+                  if (!tmpl) {
+                    res.json({
+                      reply: `**Permission Denied**: Your role does not have permission to execute Scaffolder templates.`,
+                      provider: 'enterprise-rbac-guard',
+                      status: 'FORBIDDEN',
+                      timestamp: new Date().toISOString(),
+                    });
+                    return;
+                  }
+                  const execResult = await executeMatchedTemplate(tmpl, toolArgs.parameters || {});
+                  res.json(execResult);
+                  return;
                 } else {
                   // Execute query tool and feed back to AI for conversational synthesis
                   const toolResult = await executeTool(toolName, toolArgs);

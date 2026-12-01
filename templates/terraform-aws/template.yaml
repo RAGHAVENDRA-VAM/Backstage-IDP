@@ -6,6 +6,7 @@ metadata:
   description: Scaffolds a standard Terraform module for AWS infrastructure provisioning.
   tags:
     - github
+    - infra-provisioning
     - terraform
     - aws
     - infrastructure

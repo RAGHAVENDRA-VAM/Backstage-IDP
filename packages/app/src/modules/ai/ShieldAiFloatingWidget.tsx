@@ -16,6 +16,7 @@ import SendIcon from '@material-ui/icons/Send';
 import LaunchIcon from '@material-ui/icons/Launch';
 import RefreshIcon from '@material-ui/icons/Refresh';
 import { useNavigate, useLocation } from 'react-router-dom';
+import { useApi, identityApiRef } from '@backstage/core-plugin-api';
 import { marked } from 'marked';
 
 marked.setOptions({
@@ -211,6 +212,7 @@ export const AcmeAiFloatingWidget: React.FC = () => {
   const classes = useStyles();
   const navigate = useNavigate();
   const location = useLocation();
+  const identityApi = useApi(identityApiRef);
   const [open, setOpen] = useState(false);
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
@@ -246,9 +248,14 @@ export const AcmeAiFloatingWidget: React.FC = () => {
     setLoading(true);
 
     try {
+      const { token } = await identityApi.getCredentials().catch(() => ({ token: undefined }));
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (token) {
+        headers.Authorization = `Bearer ${token}`;
+      }
       const response = await fetch('/api/ai-assistant/chat', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         body: JSON.stringify({
           messages: newMessages.map(m => ({ role: m.role, content: m.content })),
         }),

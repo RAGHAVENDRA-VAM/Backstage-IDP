@@ -8,6 +8,7 @@ metadata:
     - azure-devops
     - ado
     - platform
+    - infra-provisioning
     - iac
     - terraform
 spec:

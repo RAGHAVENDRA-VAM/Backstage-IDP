@@ -29,6 +29,17 @@ metadata:
 spec:
   type: team
   parent: valuemomentum
+  children: [developer-leads]
+---
+apiVersion: backstage.io/v1alpha1
+kind: Group
+metadata:
+  name: developer-leads
+  title: Developer Tech Leads
+  description: Engineering tech leads authorized to view and execute infrastructure provisioning and Terraform templates.
+spec:
+  type: team
+  parent: developers
   children: []
 ---
 apiVersion: backstage.io/v1alpha1
@@ -129,6 +140,8 @@ spec:
   memberOf: [platform-engineering]
 ---
 # DEVELOPER WORKSPACE
+# Note: Regular Developers belong to [developers] (App templates only).
+# Developer Tech Leads belong to [developer-leads, developers] (App + Infra Provisioning / Terraform templates).
 apiVersion: backstage.io/v1alpha1
 kind: User
 metadata:

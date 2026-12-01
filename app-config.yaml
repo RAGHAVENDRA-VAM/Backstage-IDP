@@ -87,6 +87,9 @@ auth:
             - resolver: enterpriseCustomResolver
           dangerouslyAllowSignInWithoutUserInCatalog: true
 
+permission:
+  enabled: true
+
 scaffolder:
   # Any additional scaffolder config
 
@@ -116,6 +119,22 @@ catalog:
         - allow: [Template, Location]
     - type: url
       target: https://github.com/RAGHAVENDRA-VAM/Backstage-IDP/blob/Feature-01/templates/golden-path-webapp/template.yaml
+      rules:
+        - allow: [Template]
+    - type: url
+      target: https://github.com/RAGHAVENDRA-VAM/Backstage-IDP/blob/Feature-01/templates/terraform-aws/template.yaml
+      rules:
+        - allow: [Template]
+    - type: url
+      target: https://github.com/RAGHAVENDRA-VAM/Backstage-IDP/blob/Feature-01/templates/ado-azure-terraform-infrastructure/template.yaml
+      rules:
+        - allow: [Template]
+    - type: url
+      target: https://github.com/RAGHAVENDRA-VAM/Backstage-IDP/blob/Feature-01/templates/ado-dev-infra-provisioning/template.yaml
+      rules:
+        - allow: [Template]
+    - type: url
+      target: https://github.com/RAGHAVENDRA-VAM/Backstage-IDP/blob/Feature-01/templates/ado-pe-templatization-iac/template.yaml
       rules:
         - allow: [Template]
     - type: url
