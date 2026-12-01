@@ -198,6 +198,24 @@ const enterpriseCustomResolver = createSignInResolverFactory({
         ? [`user:default/${fallbackId}`, groupRef, 'group:default/developers']
         : [`user:default/${fallbackId}`, groupRef];
 
+      const verifiedRole =
+        groupRef === 'group:default/platform-engineering'
+          ? 'platform-engineer'
+          : groupRef === 'group:default/developer-leads'
+          ? 'developer-lead'
+          : groupRef === 'group:default/finops'
+          ? 'finops'
+          : 'developer';
+
+      void recordUserLogin({
+        userEntityRef: `user:default/${fallbackId}`,
+        githubUsername: username,
+        email: info.profile.email,
+        displayName: info.profile.displayName,
+        verifiedRole,
+        ownershipGroups: entRefs,
+      });
+
       return ctx.issueToken({
         claims: {
           sub: `user:default/${fallbackId}`,
@@ -285,12 +303,14 @@ backend.add(import('@backstage/plugin-signals-backend'));
 backend.add(import('@backstage/plugin-mcp-actions-backend'));
 
 // Azure DevOps and Cloud proxies
+import { enterpriseDatabasePlugin, recordUserLogin } from './modules/enterpriseDatabase';
 import { adoProxyPlugin } from './modules/adoProxy';
 import { azureDeployProxyPlugin } from './modules/azureDeployProxy';
 import { awsDeployProxyPlugin } from './modules/awsDeployProxy';
 import { integrationsProxyPlugin } from './modules/integrationsProxy';
 import { aiAssistantProxyPlugin } from './modules/aiAssistantProxy';
 
+backend.add(enterpriseDatabasePlugin);
 backend.add(adoProxyPlugin);
 backend.add(azureDeployProxyPlugin);
 backend.add(awsDeployProxyPlugin);

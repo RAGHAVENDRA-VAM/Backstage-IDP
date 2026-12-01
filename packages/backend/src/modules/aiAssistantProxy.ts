@@ -1,5 +1,6 @@
 import { createBackendPlugin, coreServices } from '@backstage/backend-plugin-api';
 import express from 'express';
+import { recordRbacAudit } from './enterpriseDatabase';
 
 interface ChatMessage {
   role: 'system' | 'user' | 'assistant';
@@ -1193,6 +1194,15 @@ export const aiAssistantProxyPlugin = createBackendPlugin({
                     templateId: matchedTemplate.id,
                     status: 'FORBIDDEN',
                     promptSummary: lastUserMessage,
+                  });
+                  void recordRbacAudit({
+                    userEntityRef: callerRef,
+                    verifiedRole: effectiveRoleName,
+                    activePersona: effectiveRoleName,
+                    actionType: 'INFRA_PROVISION',
+                    targetResource: matchedTemplate.id,
+                    status: 'DENIED',
+                    metadata: { promptSummary: lastUserMessage.slice(0, 200) },
                   });
                   res.json({
                     reply: `**Permission Denied**: You do not have authorization to execute **${matchedTemplate.title}** (\`${matchedTemplate.id}\`) under your active role (**${effectiveRoleName}**). Infrastructure provisioning and Terraform templates are restricted to **Developer Tech Leads** and **Platform Engineers**.`,
