@@ -38,6 +38,7 @@ import CloudDoneIcon from '@material-ui/icons/CloudDone';
 import RefreshIcon from '@material-ui/icons/Refresh';
 import { Header, Page, Content } from '@backstage/core-components';
 import { useApi, identityApiRef } from '@backstage/core-plugin-api';
+import { useUserRole } from '../RoleContext';
 import { marked } from 'marked';
 
 marked.setOptions({
@@ -219,6 +220,7 @@ const useStyles = makeStyles(theme => ({
 export const AcmeAiHubPage: React.FC = () => {
   const classes = useStyles();
   const identityApi = useApi(identityApiRef);
+  const { role } = useUserRole();
   const [tabIndex, setTabIndex] = useState(0);
 
   // Tab 1: Chat Copilot State
@@ -290,7 +292,7 @@ Database connection failed: KnexTimeoutError: Knex: Timeout acquiring a connecti
       const res = await fetch('/api/ai-assistant/chat', {
         method: 'POST',
         headers,
-        body: JSON.stringify({ messages: newMsgs }),
+        body: JSON.stringify({ messages: newMsgs, activePersona: role }),
       });
       if (res.ok) {
         const data = await res.json();

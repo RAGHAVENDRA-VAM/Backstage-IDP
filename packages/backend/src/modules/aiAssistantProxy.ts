@@ -282,8 +282,9 @@ export const aiAssistantProxyPlugin = createBackendPlugin({
         config: coreServices.rootConfig,
         httpAuth: coreServices.httpAuth,
         userInfo: coreServices.userInfo,
+        database: coreServices.database,
       },
-      async init({ httpRouter, config, httpAuth, userInfo }) {
+      async init({ httpRouter, config, httpAuth, userInfo, database }) {
         httpRouter.addAuthPolicy({
           path: '*',
           allow: 'unauthenticated',
@@ -291,6 +292,65 @@ export const aiAssistantProxyPlugin = createBackendPlugin({
 
         const router = express.Router();
         router.use(express.json());
+
+        // Initialize PostgreSQL / SQLite audit table for AI Copilot activity & template RBAC audit trail
+        let dbClient: any = null;
+        try {
+          dbClient = await database.getClient();
+          const hasAuditTable = await dbClient.schema.hasTable('ai_copilot_audit_logs');
+          if (!hasAuditTable) {
+            await dbClient.schema.createTable('ai_copilot_audit_logs', (table: any) => {
+              table.increments('id').primary();
+              table.string('user_ref').notNullable();
+              table.string('effective_role').notNullable();
+              table.string('action_type').notNullable();
+              table.string('template_id');
+              table.string('status').notNullable();
+              table.text('prompt_summary');
+              table.timestamp('created_at').defaultTo(dbClient.fn.now());
+            });
+          }
+        } catch (dbErr: any) {
+          console.warn('AI Copilot audit DB init warning:', dbErr?.message);
+        }
+
+        async function recordAuditLog(entry: {
+          userRef: string;
+          effectiveRole: string;
+          actionType: string;
+          templateId?: string;
+          status: string;
+          promptSummary: string;
+        }) {
+          if (!dbClient) return;
+          try {
+            await dbClient('ai_copilot_audit_logs').insert({
+              user_ref: entry.userRef,
+              effective_role: entry.effectiveRole,
+              action_type: entry.actionType,
+              template_id: entry.templateId || null,
+              status: entry.status,
+              prompt_summary: entry.promptSummary.slice(0, 500),
+            });
+          } catch {
+            // Non-blocking audit persistence
+          }
+        }
+
+        router.get('/audit-logs', async (_req, res) => {
+          if (!dbClient) {
+            res.json({ logs: [], storage: 'unavailable' });
+            return;
+          }
+          try {
+            const logs = await dbClient('ai_copilot_audit_logs')
+              .orderBy('created_at', 'desc')
+              .limit(50);
+            res.json({ logs, storage: 'database' });
+          } catch (e: any) {
+            res.status(500).json({ error: e.message });
+          }
+        });
 
         // 0. AI HEALTH & CONFIGURATION STATUS
         router.get('/status', async (req, res) => {
@@ -1055,16 +1115,18 @@ export const aiAssistantProxyPlugin = createBackendPlugin({
         // 1. CHAT COPILOT ENDPOINT
         router.post('/chat', async (req, res) => {
           try {
-            const { messages = [] } = req.body;
+            const { messages = [], activePersona } = req.body;
             const lastUserMessage = messages[messages.length - 1]?.content || '';
             const lowerUserMsg = lastUserMessage.toLowerCase();
 
             // Resolve caller's Backstage identity & group memberships (RBAC enforcement)
             let ownershipRefs: string[] = [];
+            let callerRef = 'user:default/guest';
             try {
               const credentials = await httpAuth.credentials(req, { allow: ['user', 'none'] });
               if (credentials && credentials.principal.type === 'user') {
                 const uInfo = await userInfo.getUserInfo(credentials);
+                callerRef = uInfo.userEntityRef || callerRef;
                 ownershipRefs = (uInfo.ownershipEntityRefs || []).map(r => r.toLowerCase());
               }
             } catch {
@@ -1077,12 +1139,37 @@ export const aiAssistantProxyPlugin = createBackendPlugin({
               ownershipRefs.includes('group:default/finops') &&
               !isPlatformEngineer &&
               !isDeveloperLead;
-            const canExecuteInfraTemplates = isPlatformEngineer || isDeveloperLead;
+
+            // Enforce monotonic privilege ceiling:
+            // UI Persona selector can restrict a Platform Engineer down to Developer/FinOps for live preview,
+            // but can NEVER escalate a real Developer or FinOps user above their GitHub group permissions.
+            const verifiedTier = isPlatformEngineer ? 3 : isDeveloperLead ? 2 : isFinOpsOnly ? 0 : 1;
+            const personaTierMap: Record<string, number> = {
+              'platform-engineer': 3,
+              'developer-lead': 2,
+              developer: 1,
+              finops: 0,
+            };
+            const requestedTier =
+              typeof activePersona === 'string' && activePersona in personaTierMap
+                ? personaTierMap[activePersona]
+                : verifiedTier;
+            const effectiveTier = Math.min(verifiedTier, requestedTier);
+            const effectiveRoleName =
+              effectiveTier === 3
+                ? 'platform-engineer'
+                : effectiveTier === 2
+                ? 'developer-lead'
+                : effectiveTier === 0
+                ? 'finops'
+                : 'developer';
+            const canExecuteInfraTemplates = effectiveTier >= 2;
+            const isEffectiveFinOpsOnly = effectiveTier === 0;
 
             // Extract conversation context (all past user & assistant messages)
             const conversationHistoryText = messages.map((m: any) => `${m.role}: ${m.content}`).join('\n');
             const allTemplates = getAvailableTemplates();
-            const permittedTemplates = isFinOpsOnly
+            const permittedTemplates = isEffectiveFinOpsOnly
               ? []
               : allTemplates.filter(t => canExecuteInfraTemplates || !isInfraProvisioningTemplate(t));
 
@@ -1099,8 +1186,16 @@ export const aiAssistantProxyPlugin = createBackendPlugin({
 
               if (matchedTemplate) {
                 if (!permittedTemplates.some(t => t.id === matchedTemplate!.id)) {
+                  await recordAuditLog({
+                    userRef: callerRef,
+                    effectiveRole: effectiveRoleName,
+                    actionType: 'template_execution',
+                    templateId: matchedTemplate.id,
+                    status: 'FORBIDDEN',
+                    promptSummary: lastUserMessage,
+                  });
                   res.json({
-                    reply: `**Permission Denied**: You do not have authorization to execute **${matchedTemplate.title}** (\`${matchedTemplate.id}\`). Infrastructure provisioning and Terraform templates are restricted to **Developer Tech Leads** and **Platform Engineers**.`,
+                    reply: `**Permission Denied**: You do not have authorization to execute **${matchedTemplate.title}** (\`${matchedTemplate.id}\`) under your active role (**${effectiveRoleName}**). Infrastructure provisioning and Terraform templates are restricted to **Developer Tech Leads** and **Platform Engineers**.`,
                     provider: 'enterprise-rbac-guard',
                     status: 'FORBIDDEN',
                     timestamp: new Date().toISOString(),
@@ -1127,6 +1222,14 @@ export const aiAssistantProxyPlugin = createBackendPlugin({
                 // If user has provided all required parameters, execute directly
                 if (missing.length === 0) {
                   const result = await executeMatchedTemplate(matchedTemplate, extracted);
+                  await recordAuditLog({
+                    userRef: callerRef,
+                    effectiveRole: effectiveRoleName,
+                    actionType: 'template_execution',
+                    templateId: matchedTemplate.id,
+                    status: result.status || 'EXECUTED',
+                    promptSummary: lastUserMessage,
+                  });
                   res.json(result);
                   return;
                 }
@@ -1304,7 +1407,7 @@ export const aiAssistantProxyPlugin = createBackendPlugin({
 
             const rbacScopeNotice = canExecuteInfraTemplates
               ? 'User Role Scope: Authorized to access and execute ALL templates, including infrastructure provisioning and Terraform templates.'
-              : isFinOpsOnly
+              : isEffectiveFinOpsOnly
               ? 'User Role Scope: FinOps user. Template creation/execution is restricted and disabled.'
               : 'User Role Scope: Regular Developer. Infrastructure provisioning and Terraform templates (e.g. terraform-aws, ado-azure-terraform-infrastructure, ado-dev-infra-provisioning, golden-path-webapp) are RESTRICTED to Developer Tech Leads and Platform Engineers. Do NOT offer or trigger those restricted templates for this user; explain politely if asked.';
 
@@ -1347,8 +1450,16 @@ Guidelines:
                 if (toolName === 'trigger_scaffolder_template') {
                   const requestedTmpl = allTemplates.find(t => t.id === toolArgs.template_id);
                   if (requestedTmpl && !permittedTemplates.some(p => p.id === requestedTmpl.id)) {
+                    await recordAuditLog({
+                      userRef: callerRef,
+                      effectiveRole: effectiveRoleName,
+                      actionType: 'template_execution',
+                      templateId: requestedTmpl.id,
+                      status: 'FORBIDDEN',
+                      promptSummary: lastUserMessage,
+                    });
                     res.json({
-                      reply: `**Permission Denied**: You do not have permission to execute **${requestedTmpl.title}** (\`${requestedTmpl.id}\`). Infrastructure provisioning and Terraform templates are restricted to **Developer Tech Leads** and **Platform Engineers**.`,
+                      reply: `**Permission Denied**: You do not have permission to execute **${requestedTmpl.title}** (\`${requestedTmpl.id}\`) under active role (**${effectiveRoleName}**). Infrastructure provisioning and Terraform templates are restricted to **Developer Tech Leads** and **Platform Engineers**.`,
                       provider: 'enterprise-rbac-guard',
                       status: 'FORBIDDEN',
                       timestamp: new Date().toISOString(),
@@ -1358,7 +1469,7 @@ Guidelines:
                   const tmpl = permittedTemplates.find(t => t.id === toolArgs.template_id) || permittedTemplates.find(t => t.id === 'deploy-app-to-azure-webapp');
                   if (!tmpl) {
                     res.json({
-                      reply: `**Permission Denied**: Your role does not have permission to execute Scaffolder templates.`,
+                      reply: `**Permission Denied**: Your active role (${effectiveRoleName}) does not have permission to execute Scaffolder templates.`,
                       provider: 'enterprise-rbac-guard',
                       status: 'FORBIDDEN',
                       timestamp: new Date().toISOString(),
@@ -1366,6 +1477,14 @@ Guidelines:
                     return;
                   }
                   const execResult = await executeMatchedTemplate(tmpl, toolArgs.parameters || {});
+                  await recordAuditLog({
+                    userRef: callerRef,
+                    effectiveRole: effectiveRoleName,
+                    actionType: 'template_execution',
+                    templateId: tmpl.id,
+                    status: execResult.status || 'EXECUTED',
+                    promptSummary: lastUserMessage,
+                  });
                   res.json(execResult);
                   return;
                 } else {

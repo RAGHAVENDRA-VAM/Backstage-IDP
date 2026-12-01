@@ -18,21 +18,17 @@ export const ROLES: Record<UserRole, RoleInfo> = {
     title: 'Platform Engineer (Admin)',
     badge: 'Admin Access',
     color: '#059669',
-    description: 'Full enterprise IDP control across all 50 repositories, infrastructure provisioning, pipelines, Datadog observability, and golden path scaffolding.',
+    description: 'Full enterprise IDP control across all repositories, multi-cloud Azure & AWS infrastructure, FinOps, pipelines, observability, and all golden path templates.',
     allowedTabs: [
       'overview',
-      'automation',
-      'observability',
-      'sre',
-      'cloud-native',
-      'security',
-      'finops',
-      'governance',
       'jira',
+      'ado',
       'github',
-      'azure',
+      'cloud',
+      'finops',
+      'aws-cloud',
+      'aws-finops',
       'datadog',
-      'ai-cost',
       'scaffolder',
       'catalog',
       'techdocs',
@@ -43,15 +39,15 @@ export const ROLES: Record<UserRole, RoleInfo> = {
     title: 'Developer Tech Lead',
     badge: 'Dev Lead + Infra Access',
     color: '#0284c7',
-    description: 'Engineering lead workspace: full app development tools plus permission to view and execute Terraform & infrastructure provisioning templates.',
+    description: 'Engineering lead workspace: agile tracking, CI/CD, cloud runtime visibility, plus permission to view and execute Terraform & infrastructure provisioning templates.',
     allowedTabs: [
       'overview',
-      'automation',
-      'observability',
-      'sre',
       'jira',
+      'ado',
       'github',
-      'azure',
+      'cloud',
+      'aws-cloud',
+      'datadog',
       'scaffolder',
       'catalog',
       'techdocs',
@@ -62,14 +58,13 @@ export const ROLES: Record<UserRole, RoleInfo> = {
     title: 'Software Developer',
     badge: 'Developer Access',
     color: '#2563eb',
-    description: 'Focused developer self-service workspace: active microservices, PR reviews, CI/CD workflow status, issue tracking, and application scaffolding.',
+    description: 'Focused developer self-service workspace: active microservices, PR reviews, CI/CD workflow status, issue tracking, and application templates (infra provisioning restricted).',
     allowedTabs: [
       'overview',
-      'automation',
-      'observability',
-      'sre',
       'jira',
+      'ado',
       'github',
+      'datadog',
       'scaffolder',
       'catalog',
       'techdocs',
@@ -80,14 +75,11 @@ export const ROLES: Record<UserRole, RoleInfo> = {
     title: 'FinOps & Cost Governance',
     badge: 'FinOps Access',
     color: '#9333ea',
-    description: 'Dedicated financial operations hub: Azure AI Foundry GenAI unit economics, cloud cost velocity, resource rightsizing, and FinOps pipelines.',
+    description: 'Dedicated financial operations hub: Azure AI Foundry & AWS Bedrock GenAI unit economics, cloud cost velocity, and budget governance.',
     allowedTabs: [
       'overview',
       'finops',
-      'governance',
-      'cloud-native',
-      'ai-cost',
-      'azure',
+      'aws-finops',
     ],
   },
 };
@@ -175,7 +167,9 @@ export const resolveRoleForUser = (
 
 interface RoleContextType {
   role: UserRole;
+  verifiedRole: UserRole;
   setRole: (role: UserRole) => void;
+  resetToVerifiedRole: () => void;
   roleInfo: RoleInfo;
   isAllowed: (tabOrFeature: string) => boolean;
   userEmail?: string;
@@ -184,7 +178,9 @@ interface RoleContextType {
 
 const RoleContext = createContext<RoleContextType>({
   role: 'developer',
+  verifiedRole: 'developer',
   setRole: () => {},
+  resetToVerifiedRole: () => {},
   roleInfo: ROLES.developer,
   isAllowed: () => true,
 });
@@ -193,6 +189,7 @@ export const RoleProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const identityApi = useApi(identityApiRef);
   const [userEmail, setUserEmail] = useState<string | undefined>(undefined);
   const [userName, setUserName] = useState<string | undefined>(undefined);
+  const [verifiedRole, setVerifiedRole] = useState<UserRole>('developer');
   const [role, setRoleState] = useState<UserRole>('developer');
 
   useEffect(() => {
@@ -218,6 +215,7 @@ export const RoleProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
         const resolved = resolveRoleForUser(email, userRef, ownershipRefs);
         if (isMounted) {
+          setVerifiedRole(resolved);
           setRoleState(resolved);
           try {
             localStorage.setItem('shield_idp_active_role', resolved);
@@ -237,23 +235,26 @@ export const RoleProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, [identityApi]);
 
   const setRole = (newRole: UserRole) => {
-    setRoleState(newRole);
     try {
       localStorage.setItem('shield_idp_active_role', newRole);
     } catch {
       // ignore
     }
+    setRoleState(newRole);
+  };
+
+  const resetToVerifiedRole = () => {
+    setRole(verifiedRole);
   };
 
   const roleInfo = ROLES[role] || ROLES.developer;
 
   const isAllowed = (tabOrFeature: string): boolean => {
-    if (role === 'platform-engineer') return true;
     return roleInfo.allowedTabs.includes(tabOrFeature);
   };
 
   return (
-    <RoleContext.Provider value={{ role, setRole, roleInfo, isAllowed, userEmail, userName }}>
+    <RoleContext.Provider value={{ role, verifiedRole, setRole, resetToVerifiedRole, roleInfo, isAllowed, userEmail, userName }}>
       {children}
     </RoleContext.Provider>
   );

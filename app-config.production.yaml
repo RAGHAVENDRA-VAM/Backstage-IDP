@@ -37,7 +37,10 @@ backend:
     methods: [GET, HEAD, PATCH, POST, PUT, DELETE, OPTIONS]
     credentials: true
 
-  # Default sqlite database for lightweight cloud demo / container hosting
+  # Database Configuration:
+  # When PGHOST, PGUSER, PGPORT (5432), PGDATABASE, and PGPASSWORD are set in Azure Web App env,
+  # backend/src/index.ts automatically switches to PostgreSQL (with SSL).
+  # Falls back to sqlite :memory: only if PostgreSQL env vars are not yet populated.
   database:
     client: better-sqlite3
     connection: ':memory:'

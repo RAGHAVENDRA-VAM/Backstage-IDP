@@ -1977,9 +1977,9 @@ export const IntegrationsDashboardPage = () => {
     ? `$${azureCostData.currentSpend.toLocaleString()}/mo`
     : '$0.00/mo';
 
-// Clean Enterprise Dashboard Tab definitions explicitly requested
+// Clean Enterprise Dashboard Tab definitions filtered dynamically by active UI Persona
   const availableTabs = React.useMemo(() => {
-    return [
+    const allTabs = [
       { id: 'overview', label: 'Command Center', icon: <LayersIcon /> },
       { id: 'jira', label: 'Jira Dashboard', icon: <CheckCircleIcon style={{ color: '#2563eb' }} /> },
       { id: 'ado', label: 'ADO Dashboard', icon: <CloudQueueIcon style={{ color: '#0078d4' }} /> },
@@ -1990,7 +1990,18 @@ export const IntegrationsDashboardPage = () => {
       { id: 'aws-finops', label: 'AWS FinOps & Bedrock', icon: <BubbleChartIcon style={{ color: '#ff9900' }} /> },
       { id: 'datadog', label: 'Datadog Dashboard', icon: <TimelineIcon style={{ color: '#7c3aed' }} /> },
     ];
-  }, []);
+    return allTabs.filter(t => isAllowed(t.id));
+  }, [role, isAllowed]);
+
+  const selectTabById = React.useCallback(
+    (tabId: string) => {
+      const idx = availableTabs.findIndex(t => t.id === tabId);
+      if (idx !== -1) {
+        setSelectedMainTab(idx);
+      }
+    },
+    [availableTabs],
+  );
 
   // Ensure selected tab index is bounded within available tabs
   React.useEffect(() => {
@@ -2074,7 +2085,7 @@ export const IntegrationsDashboardPage = () => {
 
             {/* Quick action shortcuts to deep dive */}
             <Grid container spacing={3} style={{ marginBottom: 28 }}>
-              {role !== 'finops' && (
+              {isAllowed('jira') && (
                 <Grid item xs={12} sm={6} md={3}>
                   <Card className={classes.statCard}>
                     <Typography variant="overline" color="textSecondary" style={{ fontWeight: 700 }}>
@@ -2086,7 +2097,7 @@ export const IntegrationsDashboardPage = () => {
                     <Button
                       size="small"
                       color="primary"
-                      onClick={() => setSelectedMainTab(1)}
+                      onClick={() => selectTabById('jira')}
                       style={{ textTransform: 'none', fontWeight: 700, paddingLeft: 0, justifyContent: 'flex-start' }}
                     >
                       View Jira Dashboard →
@@ -2094,7 +2105,7 @@ export const IntegrationsDashboardPage = () => {
                   </Card>
                 </Grid>
               )}
-              {role !== 'finops' && (
+              {isAllowed('github') && (
                 <Grid item xs={12} sm={6} md={3}>
                   <Card className={classes.statCard}>
                     <Typography variant="overline" color="textSecondary" style={{ fontWeight: 700 }}>
@@ -2106,7 +2117,7 @@ export const IntegrationsDashboardPage = () => {
                     <Button
                       size="small"
                       color="primary"
-                      onClick={() => setSelectedMainTab(3)}
+                      onClick={() => selectTabById('github')}
                       style={{ textTransform: 'none', fontWeight: 700, paddingLeft: 0, justifyContent: 'flex-start' }}
                     >
                       View GitHub Dashboard →
@@ -2114,7 +2125,7 @@ export const IntegrationsDashboardPage = () => {
                   </Card>
                 </Grid>
               )}
-              {role === 'platform-engineer' && (
+              {isAllowed('cloud') && (
                 <Grid item xs={12} sm={6} md={3}>
                   <Card className={classes.statCard}>
                     <Typography variant="overline" color="textSecondary" style={{ fontWeight: 700 }}>
@@ -2126,7 +2137,7 @@ export const IntegrationsDashboardPage = () => {
                     <Button
                       size="small"
                       color="primary"
-                      onClick={() => setSelectedMainTab(4)}
+                      onClick={() => selectTabById('cloud')}
                       style={{ textTransform: 'none', fontWeight: 700, paddingLeft: 0, justifyContent: 'flex-start' }}
                     >
                       View Azure Cloud →
@@ -2134,7 +2145,7 @@ export const IntegrationsDashboardPage = () => {
                   </Card>
                 </Grid>
               )}
-              {(role !== 'developer' && role !== 'developer-lead') && (
+              {isAllowed('finops') && (
                 <Grid item xs={12} sm={6} md={3}>
                   <Card className={classes.statCard}>
                     <Typography variant="overline" color="textSecondary" style={{ fontWeight: 700 }}>
@@ -2146,7 +2157,7 @@ export const IntegrationsDashboardPage = () => {
                     <Button
                       size="small"
                       color="primary"
-                      onClick={() => setSelectedMainTab(5)}
+                      onClick={() => selectTabById('finops')}
                       style={{ textTransform: 'none', fontWeight: 700, paddingLeft: 0, justifyContent: 'flex-start' }}
                     >
                       View Azure FinOps →
@@ -2178,6 +2189,7 @@ export const IntegrationsDashboardPage = () => {
             </Typography>
             <Grid container spacing={3}>
               {/* Jira Card */}
+              {isAllowed('jira') && (
               <Grid item xs={12} sm={6} md={4}>
                 <Card className={classes.card}>
                   <CardContent>
@@ -2199,7 +2211,7 @@ export const IntegrationsDashboardPage = () => {
                         size="small"
                         variant="contained"
                         color="primary"
-                        onClick={() => setSelectedMainTab(1)}
+                        onClick={() => selectTabById('jira')}
                         style={{ textTransform: 'none', fontWeight: 700 }}
                       >
                         Open Jira Dashboard
@@ -2208,8 +2220,10 @@ export const IntegrationsDashboardPage = () => {
                   </CardContent>
                 </Card>
               </Grid>
+              )}
 
               {/* ADO Card */}
+              {isAllowed('ado') && (
               <Grid item xs={12} sm={6} md={4}>
                 <Card className={classes.card}>
                   <CardContent>
@@ -2231,7 +2245,7 @@ export const IntegrationsDashboardPage = () => {
                         size="small"
                         variant="contained"
                         color="primary"
-                        onClick={() => setSelectedMainTab(2)}
+                        onClick={() => selectTabById('ado')}
                         style={{ textTransform: 'none', fontWeight: 700 }}
                       >
                         Open ADO Dashboard
@@ -2240,8 +2254,10 @@ export const IntegrationsDashboardPage = () => {
                   </CardContent>
                 </Card>
               </Grid>
+              )}
 
               {/* GitHub Card */}
+              {isAllowed('github') && (
               <Grid item xs={12} sm={6} md={4}>
                 <Card className={classes.card}>
                   <CardContent>
@@ -2263,7 +2279,7 @@ export const IntegrationsDashboardPage = () => {
                         size="small"
                         variant="contained"
                         color="primary"
-                        onClick={() => setSelectedMainTab(3)}
+                        onClick={() => selectTabById('github')}
                         style={{ textTransform: 'none', fontWeight: 700 }}
                       >
                         Open GitHub Dashboard
@@ -2272,8 +2288,10 @@ export const IntegrationsDashboardPage = () => {
                   </CardContent>
                 </Card>
               </Grid>
+              )}
 
               {/* Azure Cloud Card */}
+              {isAllowed('cloud') && (
               <Grid item xs={12} sm={6} md={4}>
                 <Card className={classes.card}>
                   <CardContent>
@@ -2295,7 +2313,7 @@ export const IntegrationsDashboardPage = () => {
                         size="small"
                         variant="contained"
                         color="primary"
-                        onClick={() => setSelectedMainTab(4)}
+                        onClick={() => selectTabById('cloud')}
                         style={{ textTransform: 'none', fontWeight: 700 }}
                       >
                         Open Azure Cloud
@@ -2304,8 +2322,10 @@ export const IntegrationsDashboardPage = () => {
                   </CardContent>
                 </Card>
               </Grid>
+              )}
 
               {/* Azure FinOps Card */}
+              {isAllowed('finops') && (
               <Grid item xs={12} sm={6} md={4}>
                 <Card className={classes.card}>
                   <CardContent>
@@ -2333,7 +2353,7 @@ export const IntegrationsDashboardPage = () => {
                         size="small"
                         variant="contained"
                         color="primary"
-                        onClick={() => setSelectedMainTab(5)}
+                        onClick={() => selectTabById('finops')}
                         style={{ textTransform: 'none', fontWeight: 700 }}
                       >
                         Open Azure FinOps
@@ -2342,8 +2362,10 @@ export const IntegrationsDashboardPage = () => {
                   </CardContent>
                 </Card>
               </Grid>
+              )}
 
               {/* AWS Cloud Card */}
+              {isAllowed('aws-cloud') && (
               <Grid item xs={12} sm={6} md={4}>
                 <Card className={classes.card}>
                   <CardContent>
@@ -2370,7 +2392,7 @@ export const IntegrationsDashboardPage = () => {
                       <Button
                         size="small"
                         variant="contained"
-                        onClick={() => setSelectedMainTab(6)}
+                        onClick={() => selectTabById('aws-cloud')}
                         style={{ textTransform: 'none', fontWeight: 700, backgroundColor: '#ff9900', color: '#ffffff' }}
                       >
                         Open AWS Cloud
@@ -2379,8 +2401,10 @@ export const IntegrationsDashboardPage = () => {
                   </CardContent>
                 </Card>
               </Grid>
+              )}
 
               {/* AWS FinOps & Bedrock Card */}
+              {isAllowed('aws-finops') && (
               <Grid item xs={12} sm={6} md={4}>
                 <Card className={classes.card}>
                   <CardContent>
@@ -2402,12 +2426,12 @@ export const IntegrationsDashboardPage = () => {
                     </Typography>
                     <Box className={classes.cardFooter}>
                       <Typography variant="caption" style={{ fontWeight: 600 }}>
-                        $3,140.85 / mo
+                        Live Cost Explorer
                       </Typography>
                       <Button
                         size="small"
                         variant="contained"
-                        onClick={() => setSelectedMainTab(7)}
+                        onClick={() => selectTabById('aws-finops')}
                         style={{ textTransform: 'none', fontWeight: 700, backgroundColor: '#6366f1', color: '#ffffff' }}
                       >
                         Open AWS FinOps
@@ -2416,8 +2440,10 @@ export const IntegrationsDashboardPage = () => {
                   </CardContent>
                 </Card>
               </Grid>
+              )}
 
               {/* Datadog Card */}
+              {isAllowed('datadog') && (
               <Grid item xs={12} sm={6} md={4}>
                 <Card className={classes.card}>
                   <CardContent>
@@ -2439,7 +2465,7 @@ export const IntegrationsDashboardPage = () => {
                         size="small"
                         variant="contained"
                         color="primary"
-                        onClick={() => setSelectedMainTab(6)}
+                        onClick={() => selectTabById('datadog')}
                         style={{ textTransform: 'none', fontWeight: 700 }}
                       >
                         Open Datadog Dashboard
@@ -2448,6 +2474,7 @@ export const IntegrationsDashboardPage = () => {
                   </CardContent>
                 </Card>
               </Grid>
+              )}
             </Grid>
           </Box>
         )}

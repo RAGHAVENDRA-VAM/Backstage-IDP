@@ -17,6 +17,7 @@ import LaunchIcon from '@material-ui/icons/Launch';
 import RefreshIcon from '@material-ui/icons/Refresh';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useApi, identityApiRef } from '@backstage/core-plugin-api';
+import { useUserRole } from '../RoleContext';
 import { marked } from 'marked';
 
 marked.setOptions({
@@ -213,6 +214,7 @@ export const AcmeAiFloatingWidget: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const identityApi = useApi(identityApiRef);
+  const { role } = useUserRole();
   const [open, setOpen] = useState(false);
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
@@ -258,6 +260,7 @@ export const AcmeAiFloatingWidget: React.FC = () => {
         headers,
         body: JSON.stringify({
           messages: newMessages.map(m => ({ role: m.role, content: m.content })),
+          activePersona: role,
         }),
       });
 

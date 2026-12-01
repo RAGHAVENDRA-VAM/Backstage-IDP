@@ -53,25 +53,12 @@ const useStyles = makeStyles(theme => ({
 
 export const RoleSwitcher: React.FC = () => {
   const classes = useStyles();
-  const { role, setRole, roleInfo } = useUserRole();
-
-  const getRoleIcon = (r: UserRole) => {
-    switch (r) {
-      case 'platform-engineer':
-        return <SupervisorAccountIcon style={{ fontSize: 16, color: '#10b981' }} />;
-      case 'developer-lead':
-        return <CodeIcon style={{ fontSize: 16, color: '#38bdf8' }} />;
-      case 'developer':
-        return <CodeIcon style={{ fontSize: 16, color: '#60a5fa' }} />;
-      case 'finops':
-        return <AttachMoneyIcon style={{ fontSize: 16, color: '#c084fc' }} />;
-    }
-  };
+  const { role, verifiedRole, setRole, resetToVerifiedRole, roleInfo } = useUserRole();
 
   return (
     <div className={classes.switcherContainer}>
       <div className={classes.roleHeader}>
-        <span className={classes.roleLabel}>Active Persona / Role</span>
+        <span className={classes.roleLabel}>Persona Access Mode</span>
       </div>
       <FormControl fullWidth size="small">
         <Select
@@ -81,7 +68,7 @@ export const RoleSwitcher: React.FC = () => {
           disableUnderline
         >
           <MenuItem value="platform-engineer">
-            <Box display="flex" alignItems="center" gap={1}>
+            <Box display="flex" alignItems="center" style={{ gap: 8 }}>
               <SupervisorAccountIcon style={{ fontSize: 18, color: '#059669' }} />
               <Typography variant="body2" style={{ fontWeight: 600 }}>
                 Platform Engineer
@@ -89,7 +76,7 @@ export const RoleSwitcher: React.FC = () => {
             </Box>
           </MenuItem>
           <MenuItem value="developer-lead">
-            <Box display="flex" alignItems="center" gap={1}>
+            <Box display="flex" alignItems="center" style={{ gap: 8 }}>
               <CodeIcon style={{ fontSize: 18, color: '#0284c7' }} />
               <Typography variant="body2" style={{ fontWeight: 600 }}>
                 Developer Tech Lead
@@ -97,7 +84,7 @@ export const RoleSwitcher: React.FC = () => {
             </Box>
           </MenuItem>
           <MenuItem value="developer">
-            <Box display="flex" alignItems="center" gap={1}>
+            <Box display="flex" alignItems="center" style={{ gap: 8 }}>
               <CodeIcon style={{ fontSize: 18, color: '#2563eb' }} />
               <Typography variant="body2" style={{ fontWeight: 600 }}>
                 Developer
@@ -105,7 +92,7 @@ export const RoleSwitcher: React.FC = () => {
             </Box>
           </MenuItem>
           <MenuItem value="finops">
-            <Box display="flex" alignItems="center" gap={1}>
+            <Box display="flex" alignItems="center" style={{ gap: 8 }}>
               <AttachMoneyIcon style={{ fontSize: 18, color: '#9333ea' }} />
               <Typography variant="body2" style={{ fontWeight: 600 }}>
                 FinOps
@@ -114,18 +101,34 @@ export const RoleSwitcher: React.FC = () => {
           </MenuItem>
         </Select>
       </FormControl>
-      <Box mt={0.5}>
+      <Box mt={0.75} display="flex" alignItems="center" flexWrap="wrap" style={{ gap: 4 }}>
         <Chip
           label={roleInfo.badge}
           size="small"
           style={{
             height: 18,
             fontSize: '0.68rem',
-            backgroundColor: 'rgba(255, 255, 255, 0.15)',
+            backgroundColor: roleInfo.color,
             color: '#ffffff',
             fontWeight: 700,
           }}
         />
+        {role !== verifiedRole && (
+          <Tooltip title={`Click to reset back to your GitHub group role (${ROLES[verifiedRole].title})`}>
+            <Chip
+              label="Reset"
+              size="small"
+              onClick={resetToVerifiedRole}
+              style={{
+                height: 18,
+                fontSize: '0.65rem',
+                backgroundColor: 'rgba(255, 255, 255, 0.2)',
+                color: '#ffffff',
+                cursor: 'pointer',
+              }}
+            />
+          </Tooltip>
+        )}
       </Box>
     </div>
   );

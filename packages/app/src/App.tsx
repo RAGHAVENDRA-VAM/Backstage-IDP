@@ -53,12 +53,16 @@ import { dashboardModule } from './modules/dashboard';
 import { azureCatalogModule } from './modules/azure';
 import { awsCatalogModule } from './modules/aws';
 import { aiModule } from './modules/ai';
+import {
+  withPersonaCatalogOverrides,
+  withPersonaScaffolderOverrides,
+} from './modules/personaOverrides';
 
 export default createApp({
   features: [
     customTranslationsModule,
     githubReadmeModule,
-    catalogPlugin, 
+    withPersonaCatalogOverrides(catalogPlugin),
     navModule, 
     dashboardModule,
     aiModule,
@@ -73,7 +77,7 @@ export default createApp({
     notificationsPlugin,
     searchPlugin,
     userSettingsPlugin,
-    scaffolderPlugin,
+    withPersonaScaffolderOverrides(scaffolderPlugin),
     catalogImportPlugin,
     orgPlugin,
   ],

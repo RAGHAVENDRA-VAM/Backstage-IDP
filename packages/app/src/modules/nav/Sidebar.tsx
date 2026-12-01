@@ -18,6 +18,7 @@ import { UserSettingsSignInAvatar } from '@backstage/plugin-user-settings';
 import { NotificationsSidebarItem } from '@backstage/plugin-notifications';
 import { AcmeAiFloatingWidget as ShieldAiFloatingWidget } from '../ai';
 import { useUserRole } from '../RoleContext';
+import { RoleSwitcher } from '../RoleSwitcher';
 
 export const SidebarContent = NavContentBlueprint.make({
   params: {
@@ -43,6 +44,8 @@ export const SidebarContent = NavContentBlueprint.make({
             <SidebarGroup label="Search" icon={<SearchIcon />} to="/search">
               <SidebarSearchModal />
             </SidebarGroup>
+            <SidebarDivider />
+            <RoleSwitcher />
             <SidebarDivider />
             <SidebarGroup label="Menu" icon={<MenuIcon />}>
               {role !== 'finops' && nav.take('page:catalog')}

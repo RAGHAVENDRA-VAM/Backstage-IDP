@@ -11,8 +11,71 @@ import path from 'path';
 dotenv.config({ path: path.resolve(__dirname, '../../../.env') });
 
 import { createBackend } from '@backstage/backend-defaults';
+import { DatabaseManager } from '@backstage/backend-defaults/database';
+import { ConfigReader } from '@backstage/config';
+import { createServiceFactory, coreServices } from '@backstage/backend-plugin-api';
+
+// Dynamic Enterprise Database Service Factory:
+// Automatically connects to Azure / Cloud PostgreSQL when PGHOST, PGUSER, and PGDATABASE env vars are set;
+// safely falls back to in-memory SQLite when PostgreSQL env vars are not yet configured.
+const enterpriseDatabaseServiceFactory = createServiceFactory({
+  service: coreServices.database,
+  deps: {
+    config: coreServices.rootConfig,
+    lifecycle: coreServices.lifecycle,
+    logger: coreServices.logger,
+    pluginMetadata: coreServices.pluginMetadata,
+    rootLifecycle: coreServices.rootLifecycle,
+    rootLogger: coreServices.rootLogger,
+  },
+  async createRootContext({ config, rootLifecycle, rootLogger }) {
+    const pgHost = process.env.PGHOST?.trim();
+    const pgUser = process.env.PGUSER?.trim();
+    const pgDatabase = process.env.PGDATABASE?.trim();
+
+    if (pgHost && pgUser && pgDatabase) {
+      const pgPort = parseInt(process.env.PGPORT || '5432', 10) || 5432;
+      const pgSsl = process.env.PGSSL === 'false' ? false : { rejectUnauthorized: false };
+      rootLogger.info(`Connecting Backstage IDP to PostgreSQL (${pgHost}:${pgPort}/${pgDatabase})`);
+      return DatabaseManager.fromConfig(
+        new ConfigReader({
+          backend: {
+            database: {
+              client: 'pg',
+              connection: {
+                host: pgHost,
+                port: pgPort,
+                user: pgUser,
+                password: process.env.PGPASSWORD || '',
+                database: pgDatabase,
+                ssl: pgSsl,
+              },
+            },
+          },
+        }),
+        { rootLifecycle, rootLogger },
+      );
+    }
+
+    const fallbackConfig = config.getOptional('backend.database')
+      ? config
+      : new ConfigReader({
+          backend: {
+            database: { client: 'better-sqlite3', connection: ':memory:' },
+          },
+        });
+    return DatabaseManager.fromConfig(fallbackConfig, { rootLifecycle, rootLogger });
+  },
+  async factory({ pluginMetadata, lifecycle, logger }, databaseManager) {
+    return databaseManager.forPlugin(pluginMetadata.getId(), {
+      lifecycle,
+      logger,
+    });
+  },
+});
 
 const backend = createBackend();
+backend.add(enterpriseDatabaseServiceFactory);
 
 backend.add(import('@backstage/plugin-app-backend'));
 backend.add(import('@backstage/plugin-proxy-backend'));
