@@ -35,7 +35,7 @@ import { adoWorkItemPickerModule } from './components/scaffolder/AdoWorkItemPick
 import { azureDeployPickersModule } from './components/scaffolder/AzureDeployPickers';
 
 // Unused plugins commented/removed for clean enterprise demo overview
-// import kubernetesPlugin from '@backstage/plugin-kubernetes/alpha';
+import kubernetesPlugin from '@backstage/plugin-kubernetes/alpha';
 import techdocsPlugin from '@backstage/plugin-techdocs/alpha';
 // import apiDocsPlugin from '@backstage/plugin-api-docs/alpha';
 // import catalogGraphPlugin from '@backstage/plugin-catalog-graph/alpha';
@@ -70,6 +70,7 @@ export default createApp({
     azureCatalogModule,
     awsCatalogModule,
     datadogConvertedPlugin,
+    kubernetesPlugin,
     techdocsPlugin,
     signInModule, 
     adoWorkItemPickerModule,

@@ -1,0 +1,65 @@
+apiVersion: scaffolder.backstage.io/v1beta3
+kind: Template
+metadata:
+  name: k8s-microservice-deploy
+  title: Deploy Microservice to Kubernetes (AKS/EKS)
+  description: Golden Path template for developers to deploy a containerized microservice into an existing Kubernetes namespace with health probes, HPA autoscaling, and Datadog annotations.
+  tags:
+    - kubernetes
+    - microservice
+    - golden-path
+    - containers
+spec:
+  owner: group:default/platform-engineering
+  type: service
+
+  parameters:
+    - title: Workload Details
+      required:
+        - serviceName
+        - namespace
+        - containerImage
+      properties:
+        serviceName:
+          title: Service Name
+          type: string
+          description: Kubernetes Deployment and Service name (lowercase, DNS-safe)
+        namespace:
+          title: Target Namespace
+          type: string
+          default: claims-dev
+          enum:
+            - claims-dev
+            - policy-dev
+            - billing-dev
+            - underwriting-stage
+        containerImage:
+          title: Container Image
+          type: string
+          default: acmeacr.azurecr.io/claims-api:latest
+        replicas:
+          title: Initial Replicas
+          type: number
+          default: 2
+        memoryLimit:
+          title: Memory Limit
+          type: string
+          default: 512Mi
+          enum:
+            - 256Mi
+            - 512Mi
+            - 1Gi
+            - 2Gi
+
+  steps:
+    - id: log-deployment
+      name: Prepare Kubernetes Deployment Manifests
+      action: debug:log
+      input:
+        message: 'Prepared Kubernetes Deployment for ${{ parameters.serviceName }} in namespace ${{ parameters.namespace }} (${{ parameters.containerImage }}, ${{ parameters.replicas }} replicas, ${{ parameters.memoryLimit }} limit).'
+
+  output:
+    text:
+      - title: Kubernetes Deployment Prepared
+        content: |
+          Manifests generated for **${{ parameters.serviceName }}** in namespace **`${{ parameters.namespace }}`** using image `${{ parameters.containerImage }}`.

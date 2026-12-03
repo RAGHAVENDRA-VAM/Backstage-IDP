@@ -30,3 +30,6 @@ spec:
 
     # 6. The Documentation Path
     - ./templates/techdocs-onboarding/template.yaml
+
+    # 7. Kubernetes Workload Path
+    - ./templates/k8s-microservice-deploy/template.yaml

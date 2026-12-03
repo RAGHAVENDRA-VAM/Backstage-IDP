@@ -1220,6 +1220,39 @@ export const aiAssistantProxyPlugin = createBackendPlugin({
               ? []
               : allTemplates.filter(t => canExecuteInfraTemplates || !isInfraProvisioningTemplate(t));
 
+            // Quick Kubernetes Diagnostics handler
+            if (
+              lowerUserMsg.includes('kubernetes') ||
+              lowerUserMsg.includes('k8s') ||
+              lowerUserMsg.includes('pod') ||
+              lowerUserMsg.includes('crashloop') ||
+              lowerUserMsg.includes('oomkilled')
+            ) {
+              try {
+                const k8sRes = await fetch('http://127.0.0.1:7007/api/kubernetes-enterprise/overview');
+                if (k8sRes.ok) {
+                  const k8sData: any = await k8sRes.json();
+                  const pods = Array.isArray(k8sData.pods) ? k8sData.pods : [];
+                  const failing = pods.filter((p: any) => p.status !== 'Running' && p.status !== 'Succeeded');
+                  const summaryLines = pods
+                    .slice(0, 8)
+                    .map(
+                      (p: any) =>
+                        `- **${p.name}** (\`${p.namespace}\`): **${p.status}** · Restarts: ${p.restarts}${p.reason ? ` — *${p.reason}*` : ''}`,
+                    )
+                    .join('\n');
+                  res.json({
+                    reply: `### Kubernetes Cluster Diagnostics (${k8sData.cluster?.name})\n\n- **Nodes:** ${k8sData.cluster?.healthyNodes}/${k8sData.cluster?.nodeCount} healthy\n- **Total Pods:** ${pods.length} (${failing.length} needing attention)\n\n${summaryLines}\n\n${failing.length > 0 ? '**Recommended Fix:** Increase container memory limits (e.g., `512Mi` → `1Gi`) or inspect container logs in the **Dashboard → Kubernetes** tab.' : 'All workloads are healthy.'}`,
+                    provider: 'kubernetes-diagnostics',
+                    timestamp: new Date().toISOString(),
+                  });
+                  return;
+                }
+              } catch {
+                // Fall through to normal AI chat if local overview call is unavailable
+              }
+            }
+
             // Check if user is supplying structured parameters (e.g. key: value) or confirming an execution
             const isSupplyingParams =
               (lowerUserMsg.includes(':') && (lowerUserMsg.includes('repo') || lowerUserMsg.includes('name') || lowerUserMsg.includes('title') || lowerUserMsg.includes('app') || lowerUserMsg.includes('org') || lowerUserMsg.includes('project'))) ||

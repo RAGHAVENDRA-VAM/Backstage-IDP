@@ -68,6 +68,7 @@ import HealingIcon from '@material-ui/icons/Healing';
 import MenuBookIcon from '@material-ui/icons/MenuBook';
 import PlayCircleFilledWhiteIcon from '@material-ui/icons/PlayCircleFilledWhite';
 import { useUserRole } from '../RoleContext';
+import { KubernetesDashboardView } from '../kubernetes/KubernetesDashboardView';
 
 const useStyles = makeStyles(theme => ({
   root: {
@@ -1989,6 +1990,7 @@ export const IntegrationsDashboardPage = () => {
       { id: 'aws-cloud', label: 'AWS Cloud Dashboard', icon: <CloudQueueIcon style={{ color: '#ff9900' }} /> },
       { id: 'aws-finops', label: 'AWS FinOps & Bedrock', icon: <BubbleChartIcon style={{ color: '#ff9900' }} /> },
       { id: 'datadog', label: 'Datadog Dashboard', icon: <TimelineIcon style={{ color: '#7c3aed' }} /> },
+      { id: 'kubernetes', label: 'Kubernetes', icon: <CloudQueueIcon style={{ color: '#0284c7' }} /> },
     ];
     return allTabs.filter(t => isAllowed(t.id));
   }, [role, isAllowed]);
@@ -2540,6 +2542,13 @@ export const IntegrationsDashboardPage = () => {
         {availableTabs[selectedMainTab]?.id === 'datadog' && (
           <Box p={1}>
             <DatadogLiveDashboardView />
+          </Box>
+        )}
+
+        {/* Tab 9: Kubernetes Runtime & Workload Governance */}
+        {availableTabs[selectedMainTab]?.id === 'kubernetes' && (
+          <Box p={1}>
+            <KubernetesDashboardView />
           </Box>
         )}
       </Card>
