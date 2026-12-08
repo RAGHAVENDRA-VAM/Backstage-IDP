@@ -1220,6 +1220,42 @@ export const aiAssistantProxyPlugin = createBackendPlugin({
               ? []
               : allTemplates.filter(t => canExecuteInfraTemplates || !isInfraProvisioningTemplate(t));
 
+            // Quick Guidewire Cloud (GWCP) Status & Guidance handler
+            if (
+              lowerUserMsg.includes('guidewire') ||
+              lowerUserMsg.includes('claimcenter') ||
+              lowerUserMsg.includes('policycenter') ||
+              lowerUserMsg.includes('billingcenter') ||
+              lowerUserMsg.includes('gwcp')
+            ) {
+              try {
+                const gwRes = await fetch('http://127.0.0.1:7007/api/guidewire/planets');
+                if (gwRes.ok) {
+                  const gwData: any = await gwRes.json();
+                  const systems = Array.isArray(gwData.starsystems) ? gwData.starsystems : [];
+                  const lines = systems
+                    .map((s: any) => {
+                      const planetText = (s.planets || [])
+                        .map((p: any) => `${p.name.toUpperCase()}: \`${p.version}\` (${p.status})`)
+                        .join(' | ');
+                      return `- **${s.name}**: ${planetText}`;
+                    })
+                    .join('\n');
+                  const deployNote = canExecuteInfraTemplates
+                    ? 'You are authorized to trigger Guidewire deployments via **/create → Deploy to Guidewire Cloud Platform (GWCP)** or **Dashboard → Guidewire GWCP**.'
+                    : 'Note: Triggering Guidewire planet deployments is restricted to **Developer Tech Leads** and **Platform Engineers**.';
+                  res.json({
+                    reply: `### Guidewire Cloud Platform Status (Tenant: \`${gwData.tenantId}\`)\n\n${lines}\n\n${deployNote}`,
+                    provider: 'guidewire-gwcp',
+                    timestamp: new Date().toISOString(),
+                  });
+                  return;
+                }
+              } catch {
+                // Fall through to normal AI chat
+              }
+            }
+
             // Quick Kubernetes Diagnostics handler
             if (
               lowerUserMsg.includes('kubernetes') ||

@@ -33,3 +33,6 @@ spec:
 
     # 7. Kubernetes Workload Path
     - ./templates/k8s-microservice-deploy/template.yaml
+
+    # 8. Guidewire Cloud Platform (GWCP)
+    - ./templates/guidewire-deploy/template.yaml

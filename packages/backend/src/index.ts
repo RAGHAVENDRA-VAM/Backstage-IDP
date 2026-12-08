@@ -87,6 +87,10 @@ import { createAzureSecretsAction } from './actions/azureSecrets';
 import { createAzureSecretsPushAction } from './actions/azureSecretsPush';
 import { createAzureAppDeployAction } from './actions/azureAppDeploy';
 import { createAzurePipelineTriggerAction } from './actions/azurePipelineTrigger';
+import {
+  createGuidewireDeployAction,
+  createTeamCityBuildAction,
+} from './actions/guidewireDeploy';
 
 const scaffolderModuleCustomActions = createBackendModule({
   pluginId: 'scaffolder',
@@ -103,6 +107,8 @@ const scaffolderModuleCustomActions = createBackendModule({
         scaffolder.addActions(createAzureSecretsPushAction());
         scaffolder.addActions(createAzureAppDeployAction({ config }));
         scaffolder.addActions(createAzurePipelineTriggerAction({ config }));
+        scaffolder.addActions(createGuidewireDeployAction());
+        scaffolder.addActions(createTeamCityBuildAction());
       },
     });
   },
@@ -305,6 +311,7 @@ backend.add(import('@backstage/plugin-mcp-actions-backend'));
 // Azure DevOps and Cloud proxies
 import { enterpriseDatabasePlugin, recordUserLogin } from './modules/enterpriseDatabase';
 import { kubernetesProxyPlugin } from './modules/kubernetesProxy';
+import { guidewireProxyPlugin } from './modules/guidewireProxy';
 import { adoProxyPlugin } from './modules/adoProxy';
 import { azureDeployProxyPlugin } from './modules/azureDeployProxy';
 import { awsDeployProxyPlugin } from './modules/awsDeployProxy';
@@ -313,6 +320,7 @@ import { aiAssistantProxyPlugin } from './modules/aiAssistantProxy';
 
 backend.add(enterpriseDatabasePlugin);
 backend.add(kubernetesProxyPlugin);
+backend.add(guidewireProxyPlugin);
 backend.add(adoProxyPlugin);
 backend.add(azureDeployProxyPlugin);
 backend.add(awsDeployProxyPlugin);

@@ -69,6 +69,7 @@ import MenuBookIcon from '@material-ui/icons/MenuBook';
 import PlayCircleFilledWhiteIcon from '@material-ui/icons/PlayCircleFilledWhite';
 import { useUserRole } from '../RoleContext';
 import { KubernetesDashboardView } from '../kubernetes/KubernetesDashboardView';
+import { GuidewireDashboardView } from '../guidewire/GuidewireDashboardView';
 
 const useStyles = makeStyles(theme => ({
   root: {
@@ -1991,6 +1992,7 @@ export const IntegrationsDashboardPage = () => {
       { id: 'aws-finops', label: 'AWS FinOps & Bedrock', icon: <BubbleChartIcon style={{ color: '#ff9900' }} /> },
       { id: 'datadog', label: 'Datadog Dashboard', icon: <TimelineIcon style={{ color: '#7c3aed' }} /> },
       { id: 'kubernetes', label: 'Kubernetes', icon: <CloudQueueIcon style={{ color: '#0284c7' }} /> },
+      { id: 'guidewire', label: 'Guidewire GWCP', icon: <CloudQueueIcon style={{ color: '#059669' }} /> },
     ];
     return allTabs.filter(t => isAllowed(t.id));
   }, [role, isAllowed]);
@@ -2549,6 +2551,13 @@ export const IntegrationsDashboardPage = () => {
         {availableTabs[selectedMainTab]?.id === 'kubernetes' && (
           <Box p={1}>
             <KubernetesDashboardView />
+          </Box>
+        )}
+
+        {/* Tab 10: Guidewire Cloud Platform (GWCP) */}
+        {availableTabs[selectedMainTab]?.id === 'guidewire' && (
+          <Box p={1}>
+            <GuidewireDashboardView />
           </Box>
         )}
       </Card>

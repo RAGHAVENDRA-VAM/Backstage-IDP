@@ -1,0 +1,84 @@
+apiVersion: scaffolder.backstage.io/v1beta3
+kind: Template
+metadata:
+  name: deploy-guidewire-cloud-app
+  title: Deploy to Guidewire Cloud Platform (GWCP)
+  description: Automated self-service deployment of ClaimCenter, PolicyCenter, or BillingCenter to Guidewire Cloud Planets via GCC Deployment API & TeamCity.
+  tags:
+    - guidewire
+    - gwcp
+    - infra-provisioning
+    - insurance
+spec:
+  owner: group:default/platform-engineering
+  type: service
+
+  parameters:
+    - title: Guidewire Application & Target Planet
+      required:
+        - tenantId
+        - starsystem
+        - planet
+        - releaseVersion
+      properties:
+        tenantId:
+          title: GWCP Tenant ID
+          type: string
+          default: acme-insurance
+        starsystem:
+          title: StarSystem (Application)
+          type: string
+          default: claimcenter
+          enum:
+            - claimcenter
+            - policycenter
+            - billingcenter
+        planet:
+          title: Target Planet (Environment)
+          type: string
+          default: qa
+          enum:
+            - dev
+            - qa
+            - uat
+            - prod
+        releaseVersion:
+          title: Release / Artifact Version
+          type: string
+          default: 2026.11.4-rc2
+        triggerTeamCity:
+          title: Trigger TeamCity Build First?
+          type: boolean
+          default: false
+        teamcityBuildTypeId:
+          title: TeamCity Build Configuration ID (optional)
+          type: string
+          default: ClaimCenter_BuildAndPackage
+
+  steps:
+    - id: teamcity-build
+      name: Trigger TeamCity Build
+      if: ${{ parameters.triggerTeamCity }}
+      action: teamcity:build:trigger
+      input:
+        buildTypeId: ${{ parameters.teamcityBuildTypeId }}
+
+    - id: gwcp-deploy
+      name: Deploy to Guidewire Cloud Planet
+      action: guidewire:planet:deploy
+      input:
+        tenantId: ${{ parameters.tenantId }}
+        starsystem: ${{ parameters.starsystem }}
+        planet: ${{ parameters.planet }}
+        releaseVersion: ${{ parameters.releaseVersion }}
+
+  output:
+    text:
+      - title: Guidewire Cloud Deployment Status
+        content: |
+          - **Tenant:** `${{ parameters.tenantId }}`
+          - **StarSystem:** `${{ parameters.starsystem }}`
+          - **Planet:** `${{ parameters.planet }}`
+          - **Version:** `${{ parameters.releaseVersion }}`
+          - **Deployment ID:** `${{ steps['gwcp-deploy'].output.deploymentId }}`
+          - **Status:** `${{ steps['gwcp-deploy'].output.status }}` (`${{ steps['gwcp-deploy'].output.mode }}` mode)
