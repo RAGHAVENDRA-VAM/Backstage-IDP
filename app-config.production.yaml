@@ -203,6 +203,22 @@ catalog:
       target: https://github.com/RAGHAVENDRA-VAM/Backstage-IDP/blob/Feature-01/templates/techdocs-onboarding/template.yaml
       rules:
         - allow: [Template]
+    - type: file
+      target: ./templates/guidewire-deploy/template.yaml
+      rules:
+        - allow: [Template]
+    - type: file
+      target: ./templates/k8s-microservice-deploy/template.yaml
+      rules:
+        - allow: [Template]
+    - type: url
+      target: https://github.com/RAGHAVENDRA-VAM/Backstage-IDP/blob/Feature-01/templates/guidewire-deploy/template.yaml
+      rules:
+        - allow: [Template]
+    - type: url
+      target: https://github.com/RAGHAVENDRA-VAM/Backstage-IDP/blob/Feature-01/templates/k8s-microservice-deploy/template.yaml
+      rules:
+        - allow: [Template]
 
 
 
