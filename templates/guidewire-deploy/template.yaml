@@ -50,7 +50,7 @@ spec:
           default: refs/heads/develop
           ui:field: GuidewireBranchPicker
         releaseVersion:
-          title: Build # / Dockerize #
+          title: "Build # / Dockerize #"
           type: string
           default: 143 / 135
           ui:field: GuidewireBuildPicker
