@@ -7,11 +7,8 @@ import {
   Select,
 } from '@material-ui/core';
 import { createFrontendModule } from '@backstage/frontend-plugin-api';
-import {
-  createScaffolderFieldExtension,
-  FieldExtensionComponentProps,
-} from '@backstage/plugin-scaffolder-react';
-import { ScaffolderFieldExtensionBlueprint } from '@backstage/plugin-scaffolder-react/alpha';
+import { FieldExtensionComponentProps } from '@backstage/plugin-scaffolder-react';
+import { FormFieldBlueprint, createFormField } from '@backstage/plugin-scaffolder-react/alpha';
 
 const GuidewireBranchPickerComponent = (
   props: FieldExtensionComponentProps<string>,
@@ -106,29 +103,27 @@ const GuidewireBuildPickerComponent = (
   );
 };
 
-export const GuidewireBranchPickerExtension = createScaffolderFieldExtension({
-  name: 'GuidewireBranchPicker',
-  component: GuidewireBranchPickerComponent,
-});
-
-export const GuidewireBuildPickerExtension = createScaffolderFieldExtension({
-  name: 'GuidewireBuildPicker',
-  component: GuidewireBuildPickerComponent,
-});
-
 export const guidewirePickersModule = createFrontendModule({
   pluginId: 'scaffolder',
   extensions: [
-    ScaffolderFieldExtensionBlueprint.make({
-      name: 'guidewire-branch-picker',
+    FormFieldBlueprint.make({
+      name: 'guidewireBranchPicker',
       params: {
-        field: GuidewireBranchPickerExtension,
+        field: async () =>
+          createFormField({
+            name: 'GuidewireBranchPicker',
+            component: GuidewireBranchPickerComponent,
+          }),
       },
     }),
-    ScaffolderFieldExtensionBlueprint.make({
-      name: 'guidewire-build-picker',
+    FormFieldBlueprint.make({
+      name: 'guidewireBuildPicker',
       params: {
-        field: GuidewireBuildPickerExtension,
+        field: async () =>
+          createFormField({
+            name: 'GuidewireBuildPicker',
+            component: GuidewireBuildPickerComponent,
+          }),
       },
     }),
   ],
