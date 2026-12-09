@@ -7,9 +7,6 @@ spec:
     # 1. The Core Infrastructure & Deployments
     - ./templates/golden-path-webapp/template.yaml
     - ./templates/terraform-aws/template.yaml
-    - ./templates/ado-azure-terraform-infrastructure/template.yaml
-    - ./templates/ado-dev-infra-provisioning/template.yaml
-    - ./templates/ado-pe-templatization-iac/template.yaml
     - ./templates/deploy-app-to-azure-webapp/template.yaml
     - ./templates/deploy-ado-repo-to-azure-webapp/template.yaml
 
