@@ -40,6 +40,23 @@ class EnterprisePermissionPolicy implements PermissionPolicy {
     const isDeveloperLead = ownershipRefs.includes(
       'group:default/developer-leads',
     );
+    const isGuest =
+      !user ||
+      user.info?.userEntityRef?.toLowerCase() === 'user:default/guest' ||
+      (ownershipRefs.length === 1 && ownershipRefs[0] === 'user:default/guest');
+
+    if (isGuest) {
+      if (isPermission(request.permission, taskCreatePermission)) {
+        return { result: AuthorizeResult.DENY };
+      }
+      if (isPermission(request.permission, catalogEntityReadPermission)) {
+        return createCatalogConditionalDecision(request.permission, {
+          not: catalogConditions.isEntityKind({ kinds: ['Template'] }),
+        });
+      }
+      return { result: AuthorizeResult.ALLOW };
+    }
+
     const isFinOpsOnly =
       ownershipRefs.includes('group:default/finops') &&
       !isPlatformEngineer &&
