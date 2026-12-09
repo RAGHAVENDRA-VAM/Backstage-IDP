@@ -33,6 +33,7 @@ const signInModule = createFrontendModule({
 
 import { adoWorkItemPickerModule } from './components/scaffolder/AdoWorkItemPicker';
 import { azureDeployPickersModule } from './components/scaffolder/AzureDeployPickers';
+import { guidewirePickersModule } from './components/scaffolder/GuidewireBuildPicker';
 
 // Unused plugins commented/removed for clean enterprise demo overview
 import kubernetesPlugin from '@backstage/plugin-kubernetes/alpha';
@@ -75,6 +76,7 @@ export default createApp({
     signInModule, 
     adoWorkItemPickerModule,
     azureDeployPickersModule,
+    guidewirePickersModule,
     notificationsPlugin,
     searchPlugin,
     userSettingsPlugin,

@@ -117,6 +117,50 @@ export const guidewireProxyPlugin = createBackendPlugin({
           });
         });
 
+        router.get('/branches', (req, res) => {
+          const app = String(req.query.app || 'claimcenter').toLowerCase();
+          const branchMap: Record<string, string[]> = {
+            claimcenter: ['refs/heads/develop', 'refs/heads/release/2026.11', 'refs/heads/main'],
+            billingcenter: ['refs/heads/develop', 'refs/heads/release/2026.11', 'refs/heads/main'],
+            contactmanager: ['refs/heads/develop', 'refs/heads/release/2026.11', 'refs/heads/main'],
+            policycenter: ['refs/heads/develop', 'refs/heads/release/2026.11', 'refs/heads/main'],
+          };
+          res.json({
+            app,
+            branches: branchMap[app] || ['refs/heads/develop', 'refs/heads/main'],
+          });
+        });
+
+        router.get('/builds', (req, res) => {
+          const app = String(req.query.app || 'claimcenter').toLowerCase();
+          const branch = String(req.query.branch || 'refs/heads/develop');
+          const buildsByApp: Record<string, Record<string, string[]>> = {
+            billingcenter: {
+              'refs/heads/develop': ['20 / 19', '19 / 18', '18 / 17'],
+              'refs/heads/release/2026.11': ['17 / 16', '16 / 15'],
+              'refs/heads/main': ['15 / 14'],
+            },
+            claimcenter: {
+              'refs/heads/develop': ['143 / 135', '142 / 134', '141 / 133'],
+              'refs/heads/release/2026.11': ['140 / 131', '139 / 130'],
+              'refs/heads/main': ['138 / 129'],
+            },
+            contactmanager: {
+              'refs/heads/develop': ['24 / 209', '23 / 208', '22 / 207'],
+              'refs/heads/release/2026.11': ['21 / 206', '20 / 205'],
+              'refs/heads/main': ['19 / 204'],
+            },
+            policycenter: {
+              'refs/heads/develop': ['165 / 158', '164 / 157', '163 / 156'],
+              'refs/heads/release/2026.11': ['161 / 153', '160 / 152'],
+              'refs/heads/main': ['159 / 151'],
+            },
+          };
+          const appBuilds = buildsByApp[app] || buildsByApp.claimcenter;
+          const builds = appBuilds[branch] || appBuilds['refs/heads/develop'] || [];
+          res.json({ app, branch, builds });
+        });
+
         httpRouter.use(router);
         httpRouter.addAuthPolicy({ path: '/', allow: 'unauthenticated' });
       },

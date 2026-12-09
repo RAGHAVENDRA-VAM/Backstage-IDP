@@ -48,10 +48,12 @@ spec:
           title: Source Branch
           type: string
           default: refs/heads/develop
+          ui:field: GuidewireBranchPicker
         releaseVersion:
           title: Build # / Dockerize # (e.g. 143 / 135)
           type: string
           default: 143 / 135
+          ui:field: GuidewireBuildPicker
         triggerTeamCity:
           title: Trigger TeamCity Build First?
           type: boolean
