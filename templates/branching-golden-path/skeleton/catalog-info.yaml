@@ -1,0 +1,16 @@
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: ${{ values.name }}
+  description: ${{ values.description }}
+  labels:
+    golden-path/branching: ${{ values.strategy }}
+  annotations:
+    github.com/project-slug: ${{ values.org }}/${{ values.repo }}
+    backstage.io/techdocs-ref: dir:.
+  tags:
+    - branching-${{ values.strategy }}
+spec:
+  type: service
+  lifecycle: experimental
+  owner: ${{ values.owner }}

@@ -1,0 +1,29 @@
+# GitFlow only: creates the long-lived `develop` branch from `main` the first
+# time main is pushed. No-op for trunk-based repos. Safe to delete afterwards.
+name: bootstrap-gitflow
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  create-develop:
+    if: vars.BRANCHING_STRATEGY == 'gitflow'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Create develop branch if missing
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          if gh api "repos/$REPO/branches/develop" >/dev/null 2>&1; then
+            echo "develop already exists"
+          else
+            gh api "repos/$REPO/git/refs" -f ref=refs/heads/develop -f sha="$SHA"
+            echo "Created develop from main@$SHA"
+          fi

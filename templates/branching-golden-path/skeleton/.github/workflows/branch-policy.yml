@@ -1,0 +1,56 @@
+# Enforces the branching golden path. The job name "branch-policy" is a
+# required status check on protected branches, so keep it unchanged.
+name: branch-policy
+
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize]
+
+permissions:
+  contents: read
+
+jobs:
+  branch-policy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check branch name, target and PR title
+        env:
+          STRATEGY: ${{ vars.BRANCHING_STRATEGY || 'trunk' }}
+          HEAD: ${{ github.head_ref }}
+          BASE: ${{ github.base_ref }}
+          TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          set -euo pipefail
+          fail() { echo "::error::$1"; exit 1; }
+          slug='[a-z0-9._-]+'
+
+          # Bots are always allowed
+          if [[ "$HEAD" =~ ^(dependabot|renovate)/ ]]; then
+            echo "Bot branch – skipping name checks"; exit 0
+          fi
+
+          if [[ "$STRATEGY" == "gitflow" ]]; then
+            case "$HEAD" in
+              feature/*|bugfix/*)
+                [[ "$HEAD" =~ ^(feature|bugfix)/$slug$ ]] || fail "Bad branch name '$HEAD'"
+                [[ "$BASE" == "develop" ]] || fail "$HEAD must target develop, not $BASE" ;;
+              release/*)
+                [[ "$HEAD" =~ ^release/[0-9]+\.[0-9]+\.[0-9]+$ ]] || fail "Use release/<semver>, e.g. release/1.4.0"
+                [[ "$BASE" == "main" || "$BASE" == "develop" ]] || fail "release/* must target main or develop" ;;
+              hotfix/*)
+                [[ "$HEAD" =~ ^hotfix/$slug$ ]] || fail "Bad branch name '$HEAD'"
+                [[ "$BASE" == "main" || "$BASE" == "develop" ]] || fail "hotfix/* must target main or develop" ;;
+              *)
+                fail "GitFlow branches must start with feature/, bugfix/, release/ or hotfix/ (got '$HEAD')" ;;
+            esac
+          else
+            [[ "$BASE" == "main" ]] || fail "Trunk-based: PRs must target main (got $BASE)"
+            [[ "$HEAD" =~ ^(feat|fix|chore|docs|refactor|test|perf|ci|build)/$slug$ ]] \
+              || fail "Branch must be <type>/<desc>, type one of feat|fix|chore|docs|refactor|test|perf|ci|build (got '$HEAD')"
+          fi
+
+          # Conventional Commits PR title (used as the squash commit message)
+          [[ "$TITLE" =~ ^(feat|fix|chore|docs|refactor|test|perf|ci|build|revert)(\([a-z0-9._-]+\))?!?:\ .+ ]] \
+            || fail "PR title must follow Conventional Commits, e.g. 'feat(api): add pagination'"
+
+          echo "Branch policy OK ($STRATEGY): $HEAD -> $BASE"

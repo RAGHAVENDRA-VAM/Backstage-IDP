@@ -1,0 +1,139 @@
+apiVersion: scaffolder.backstage.io/v1beta3
+kind: Template
+metadata:
+  name: branching-strategy-golden-path
+  title: Repository with Branching Strategy (Golden Path)
+  description: >-
+    Creates a GitHub repository with the organisation's approved branching
+    strategy baked in: protected branches, required reviews, branch-name and
+    PR-title checks, PR template, CODEOWNERS and TechDocs explaining the flow.
+  tags:
+    - golden-path
+    - git
+    - branching
+    - github
+spec:
+  owner: group:default/platform-engineering
+  type: service
+
+  parameters:
+    - title: About the repository
+      required: [name, owner]
+      properties:
+        name:
+          title: Name
+          type: string
+          pattern: '^[a-z0-9-]+$'
+          ui:autofocus: true
+          ui:help: Lowercase letters, digits and dashes only.
+        description:
+          title: Description
+          type: string
+        owner:
+          title: Owning team
+          type: string
+          ui:field: OwnerPicker
+          ui:options:
+            catalogFilter:
+              kind: Group
+
+    - title: Branching strategy
+      required: [strategy]
+      properties:
+        strategy:
+          title: Strategy
+          type: string
+          default: trunk
+          enum: [trunk, gitflow]
+          enumNames:
+            - Trunk-based / GitHub Flow (recommended)
+            - GitFlow (main + develop, release/* and hotfix/*)
+          ui:widget: radio
+        requiredApprovals:
+          title: Required approvals per PR
+          type: integer
+          default: 1
+          minimum: 1
+          maximum: 6
+        requireCodeOwnerReviews:
+          title: Require CODEOWNERS approval
+          type: boolean
+          default: true
+
+    - title: Where to create it
+      required: [repoUrl]
+      properties:
+        repoUrl:
+          title: Repository location
+          type: string
+          ui:field: RepoUrlPicker
+          ui:options:
+            allowedHosts:
+              - github.com
+
+  steps:
+    - id: fetch
+      name: Generate skeleton
+      action: fetch:template
+      input:
+        url: ./skeleton
+        # GitHub Actions uses ${{ }} too, so workflows are copied verbatim.
+        copyWithoutTemplating:
+          - .github/workflows/*
+        values:
+          name: ${{ parameters.name }}
+          description: ${{ parameters.description }}
+          owner: ${{ parameters.owner }}
+          strategy: ${{ parameters.strategy }}
+          requiredApprovals: ${{ parameters.requiredApprovals }}
+          org: ${{ (parameters.repoUrl | parseRepoUrl).owner }}
+          repo: ${{ (parameters.repoUrl | parseRepoUrl).repo }}
+          team: ${{ parameters.owner | parseEntityRef | pick('name') }}
+
+    - id: publish
+      name: Create repository and protect main
+      action: publish:github
+      input:
+        repoUrl: ${{ parameters.repoUrl }}
+        description: ${{ parameters.description }}
+        repoVisibility: private
+        defaultBranch: main
+        # --- branch protection on main ---
+        protectDefaultBranch: true
+        protectEnforceAdmins: true
+        requiredApprovingReviewCount: ${{ parameters.requiredApprovals }}
+        requireCodeOwnerReviews: ${{ parameters.requireCodeOwnerReviews }}
+        dismissStaleReviews: true
+        requiredConversationResolution: true
+        requireBranchesToBeUpToDate: true
+        requiredStatusCheckContexts:
+          - branch-policy
+        # --- merge settings follow the chosen strategy ---
+        # Trunk-based: squash only, linear history.
+        # GitFlow: merge commits allowed so release/hotfix merges keep history.
+        allowSquashMerge: true
+        allowRebaseMerge: false
+        allowMergeCommit: ${{ parameters.strategy == 'gitflow' }}
+        requiredLinearHistory: ${{ parameters.strategy == 'trunk' }}
+        deleteBranchOnMerge: true
+        # Read by the workflows in .github/workflows
+        repoVariables:
+          BRANCHING_STRATEGY: ${{ parameters.strategy }}
+        topics:
+          - golden-path
+          - branching-${{ parameters.strategy }}
+
+    - id: register
+      name: Register in catalog
+      action: catalog:register
+      input:
+        repoContentsUrl: ${{ steps.publish.output.repoContentsUrl }}
+        catalogInfoPath: /catalog-info.yaml
+
+  output:
+    links:
+      - title: Repository
+        url: ${{ steps.publish.output.remoteUrl }}
+      - title: Open in catalog
+        icon: catalog
+        entityRef: ${{ steps.register.output.entityRef }}

@@ -165,5 +165,9 @@ catalog:
       target: https://github.com/RAGHAVENDRA-VAM/Backstage-IDP/blob/Feature-01/templates/techdocs-onboarding/template.yaml
       rules:
         - allow: [Template]
+    - type: url
+      target: https://github.com/RAGHAVENDRA-VAM/Backstage-IDP/blob/Feature-01/templates/branching-golden-path/template.yaml
+      rules:
+        - allow: [Template]
 
 

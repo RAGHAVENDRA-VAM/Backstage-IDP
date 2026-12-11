@@ -1,0 +1,2 @@
+# Owning team from Backstage (${{ values.owner }})
+* @${{ values.org }}/${{ values.team }}

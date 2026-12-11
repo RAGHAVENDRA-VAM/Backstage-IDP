@@ -33,3 +33,6 @@ spec:
 
     # 8. Guidewire Cloud Platform (GWCP)
     - ./templates/guidewire-deploy/template.yaml
+
+    # 9. GitHub Governance & Branching Strategy
+    - ./templates/branching-golden-path/template.yaml

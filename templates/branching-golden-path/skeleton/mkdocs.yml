@@ -1,0 +1,6 @@
+site_name: ${{ values.name }}
+nav:
+  - Home: index.md
+  - Branching strategy: branching.md
+plugins:
+  - techdocs-core
